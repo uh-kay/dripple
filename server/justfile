@@ -1,0 +1,34 @@
+set dotenv-load
+
+dev:
+    (cd ../client && just build) && just run
+
+run:
+    gleam run
+
+migrate-create name:
+    goose create -s {{ name }} sql
+
+migrate-up:
+    goose up
+
+migrate-down:
+    goose down-to 0
+
+squirrel:
+    gleam run -m squirrel
+
+birb:
+    gleam run -m birdie
+
+birb-dead:
+    gleam run -m birdie stale delete
+
+style:
+    ./bin/tailwindcss-linux-x64 -i priv/static/input.css -o priv/static/output.css --minify --watch
+
+watch:
+    watchexec -e gleam --stop-timeout 500ms -r just run
+
+test:
+    gleam test

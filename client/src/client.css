@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+    --color-watercourse-50: #f0f9f4;
+    --color-watercourse-100: #dcefe4;
+    --color-watercourse-200: #bbdfcb;
+    --color-watercourse-300: #8dc8ab;
+    --color-watercourse-400: #5daa87;
+    --color-watercourse-500: #3b8e6b;
+    --color-watercourse-600: #2a7054;
+    --color-watercourse-700: #225a45;
+    --color-watercourse-800: #1d4838;
+    --color-watercourse-900: #193b2f;
+    --color-watercourse-950: #0d211a;
+
+    --color-dripple-base: #111b15;
+    --color-dripple-surface: #192920;
+    --color-dripple-surface-hover: #21362a;
+    --color-dripple-border: #2d4739;
+
+    --color-dripple-text: #eceae4;
+    --color-dripple-muted: #93a89c;
+
+    --color-dripple-primary: #1b5a34;
+    --color-dripple-accent: #e87a5d;
+    --color-dripple-accent-hover: #f08e73;
+    --color-dripple-link: #f2c14e;
+    --color-dripple-visited: #c99a36;
+    --color-dripple-success: #52c48c;
+    --color-dripple-warning: #ff5c5c;
+}
