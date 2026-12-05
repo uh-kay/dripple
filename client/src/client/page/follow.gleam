@@ -35,7 +35,7 @@ pub fn fetch_followed_users() {
 
 pub fn view(model: Model) {
   html.div([attribute.class("flex justify-center")], [
-    component.action_list(route.Following),
+    component.action_list(route.Following, 0),
     html.div([attribute.class("max-w-2xl w-full mt-4 space-y-6")], [
       component.inline_user_search(model.search)
         |> element.map(SearchMessage),

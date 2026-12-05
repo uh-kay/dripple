@@ -88,3 +88,56 @@ pub fn paginated_posts_json_roundtrip_test() {
   let encoded = shared.paginated_posts_to_json(paginated) |> json.to_string
   assert json.parse(encoded, shared.paginated_posts_decoder()) == Ok(paginated)
 }
+
+pub fn dm_protocol_json_roundtrip_test() {
+  let post_ctx =
+    shared.PostContext(
+      id: 101,
+      title: Some("Check this out"),
+      body: "Post body text",
+      link: Some("https://gleam.run"),
+      image_url: None,
+      author_id: 2,
+      author_username: "bob",
+      created_at: 1_700_000_000,
+    )
+
+  let msg =
+    shared.DirectMessage(
+      id: 55,
+      conversation_id: 12,
+      sender_id: 1,
+      sender_username: "alice",
+      body: "Loved your post!",
+      post_context: Some(post_ctx),
+      read_at: None,
+      created_at: 1_700_000_100,
+    )
+
+  let conv =
+    shared.ConversationSummary(
+      id: 12,
+      other_user_id: 2,
+      other_username: "bob",
+      last_message: Some(msg),
+      unread_count: 1,
+      updated_at: 1_700_000_100,
+    )
+
+  let client_evt =
+    shared.SendMessage(
+      recipient_id: 2,
+      body: "Loved your post!",
+      post_id: Some(101),
+    )
+  let encoded_client =
+    shared.ws_client_event_to_json(client_evt) |> json.to_string
+  assert json.parse(encoded_client, shared.ws_client_event_decoder())
+    == Ok(client_evt)
+
+  let server_evt = shared.NewMessage(message: msg, conversation: conv)
+  let encoded_server =
+    shared.ws_server_event_to_json(server_evt) |> json.to_string
+  assert json.parse(encoded_server, shared.ws_server_event_decoder())
+    == Ok(server_evt)
+}

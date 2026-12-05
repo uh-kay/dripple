@@ -1,6 +1,7 @@
 import gleam/http.{Delete, Get, Patch, Post}
 import server/auth
 import server/context.{type Context}
+import server/dm
 import server/follow
 import server/health
 import server/link_metadata/link_metadata
@@ -108,6 +109,18 @@ fn api_routes(ctx: Context, req: Request, segments: List(String)) -> Response {
     Patch, ["bans"] -> {
       use ctx, req <- middleware.require_admin(ctx, req)
       mod_action.revoke_ban(ctx, req)
+    }
+    Get, ["conversations"] -> {
+      use ctx, req <- middleware.require_auth(ctx, req)
+      dm.get_conversations(ctx, req)
+    }
+    Get, ["conversations", id, "messages"] -> {
+      use ctx, req <- middleware.require_auth(ctx, req)
+      dm.get_conversation_messages(ctx, req, id)
+    }
+    Post, ["conversations", id, "read"] -> {
+      use ctx, req <- middleware.require_auth(ctx, req)
+      dm.mark_conversation_read(ctx, req, id)
     }
     _, _ -> wisp.not_found()
   }

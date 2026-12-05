@@ -17,6 +17,7 @@ pub type Route {
   Following
   Profile
   Report
+  Messages(conversation_id: option.Option(Int))
 }
 
 pub fn get_route() -> Route {
@@ -51,6 +52,8 @@ pub fn get_route() -> Route {
     ["activate"] -> Activate(token)
     ["following"] -> Following
     ["reports"] -> Report
+    ["messages"] -> Messages(option.None)
+    ["messages", id] -> Messages(int.parse(id) |> option.from_result)
 
     _ -> NotFound
   }

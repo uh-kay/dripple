@@ -24,6 +24,7 @@ pub type PageModel {
   Following(follow.Model)
   Profile(profile.Model)
   Report(report.Model)
+  Messages
 }
 
 pub fn init(route: route.Route) -> PageModel {
@@ -82,5 +83,6 @@ pub fn init(route: route.Route) -> PageModel {
         loading: False,
       ))
     route.Report -> Report(report.Model(current_user: None, reports: []))
+    route.Messages(_) -> Messages
   }
 }

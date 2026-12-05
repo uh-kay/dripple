@@ -352,3 +352,89 @@ pub fn x(attrs: List(attribute.Attribute(a))) {
     ],
   )
 }
+
+pub fn message_circle(attrs: List(attribute.Attribute(a))) {
+  svg.svg(
+    list.append(
+      [
+        attribute.class(
+          "lucide lucide-message-circle-icon lucide-message-circle",
+        ),
+        attribute("stroke-linejoin", "round"),
+        attribute("stroke-linecap", "round"),
+        attribute("stroke-width", "2"),
+        attribute("stroke", "currentColor"),
+        attribute("fill", "none"),
+        attribute("viewBox", "0 0 24 24"),
+        attribute("height", "20"),
+        attribute("width", "20"),
+        attribute("xmlns", "http://www.w3.org/2000/svg"),
+      ],
+      attrs,
+    ),
+    [
+      svg.path([
+        attribute(
+          "d",
+          "M7.9 20A9 9 0 1 0 4 16.1L2 22Z",
+        ),
+      ]),
+    ],
+  )
+}
+
+pub fn send(attrs: List(attribute.Attribute(a))) {
+  svg.svg(
+    list.append(
+      [
+        attribute.class("lucide lucide-send-icon lucide-send"),
+        attribute("stroke-linejoin", "round"),
+        attribute("stroke-linecap", "round"),
+        attribute("stroke-width", "2"),
+        attribute("stroke", "currentColor"),
+        attribute("fill", "none"),
+        attribute("viewBox", "0 0 24 24"),
+        attribute("height", "18"),
+        attribute("width", "18"),
+        attribute("xmlns", "http://www.w3.org/2000/svg"),
+      ],
+      attrs,
+    ),
+    [
+      svg.path([
+        attribute(
+          "d",
+          "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z",
+        ),
+      ]),
+      svg.path([attribute("d", "m21.854 2.147-10.94 10.939")]),
+    ],
+  )
+}
+
+pub fn mail() {
+  svg.svg(
+    [
+      attribute.class("lucide lucide-mail-icon lucide-mail"),
+      attribute("stroke-linejoin", "round"),
+      attribute("stroke-linecap", "round"),
+      attribute("stroke-width", "2"),
+      attribute("stroke", "currentColor"),
+      attribute("fill", "none"),
+      attribute("viewBox", "0 0 24 24"),
+      attribute("height", "24"),
+      attribute("width", "24"),
+      attribute("xmlns", "http://www.w3.org/2000/svg"),
+    ],
+    [
+      svg.rect([
+        attribute("width", "20"),
+        attribute("height", "16"),
+        attribute("x", "2"),
+        attribute("y", "4"),
+        attribute("rx", "2"),
+      ]),
+      svg.path([attribute("d", "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7")]),
+    ],
+  )
+}

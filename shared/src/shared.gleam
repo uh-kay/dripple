@@ -21,6 +21,8 @@ pub const post_title_max_length = 200
 
 pub const post_body_max_length = 5000
 
+pub const dm_body_max_length = 2000
+
 pub const post_image_max_bytes = 31_457_280
 
 pub const default_page_size = 20
@@ -620,6 +622,298 @@ pub fn report_decoder() -> decode.Decoder(Report) {
     status:,
     created_at:,
   ))
+}
+
+pub type PostContext {
+  PostContext(
+    id: Int,
+    title: option.Option(String),
+    body: String,
+    link: option.Option(String),
+    image_url: option.Option(String),
+    author_id: Int,
+    author_username: String,
+    created_at: Int,
+  )
+}
+
+pub fn post_context_to_json(post: PostContext) -> json.Json {
+  let PostContext(
+    id:,
+    title:,
+    body:,
+    link:,
+    image_url:,
+    author_id:,
+    author_username:,
+    created_at:,
+  ) = post
+  json.object([
+    #("id", json.int(id)),
+    #("title", json.nullable(title, json.string)),
+    #("body", json.string(body)),
+    #("link", json.nullable(link, json.string)),
+    #("image_url", json.nullable(image_url, json.string)),
+    #("author_id", json.int(author_id)),
+    #("author_username", json.string(author_username)),
+    #("created_at", json.int(created_at)),
+  ])
+}
+
+pub fn post_context_decoder() -> decode.Decoder(PostContext) {
+  use id <- decode.field("id", decode.int)
+  use title <- decode.field("title", decode.optional(decode.string))
+  use body <- decode.field("body", decode.string)
+  use link <- decode.field("link", decode.optional(decode.string))
+  use image_url <- decode.field("image_url", decode.optional(decode.string))
+  use author_id <- decode.field("author_id", decode.int)
+  use author_username <- decode.field("author_username", decode.string)
+  use created_at <- decode.field("created_at", decode.int)
+  decode.success(PostContext(
+    id:,
+    title:,
+    body:,
+    link:,
+    image_url:,
+    author_id:,
+    author_username:,
+    created_at:,
+  ))
+}
+
+pub type DirectMessage {
+  DirectMessage(
+    id: Int,
+    conversation_id: Int,
+    sender_id: Int,
+    sender_username: String,
+    body: String,
+    post_context: option.Option(PostContext),
+    read_at: option.Option(Int),
+    created_at: Int,
+  )
+}
+
+pub fn direct_message_to_json(msg: DirectMessage) -> json.Json {
+  let DirectMessage(
+    id:,
+    conversation_id:,
+    sender_id:,
+    sender_username:,
+    body:,
+    post_context:,
+    read_at:,
+    created_at:,
+  ) = msg
+  json.object([
+    #("id", json.int(id)),
+    #("conversation_id", json.int(conversation_id)),
+    #("sender_id", json.int(sender_id)),
+    #("sender_username", json.string(sender_username)),
+    #("body", json.string(body)),
+    #("post_context", json.nullable(post_context, post_context_to_json)),
+    #("read_at", json.nullable(read_at, json.int)),
+    #("created_at", json.int(created_at)),
+  ])
+}
+
+pub fn direct_message_decoder() -> decode.Decoder(DirectMessage) {
+  use id <- decode.field("id", decode.int)
+  use conversation_id <- decode.field("conversation_id", decode.int)
+  use sender_id <- decode.field("sender_id", decode.int)
+  use sender_username <- decode.field("sender_username", decode.string)
+  use body <- decode.field("body", decode.string)
+  use post_context <- decode.field(
+    "post_context",
+    decode.optional(post_context_decoder()),
+  )
+  use read_at <- decode.field("read_at", decode.optional(decode.int))
+  use created_at <- decode.field("created_at", decode.int)
+  decode.success(DirectMessage(
+    id:,
+    conversation_id:,
+    sender_id:,
+    sender_username:,
+    body:,
+    post_context:,
+    read_at:,
+    created_at:,
+  ))
+}
+
+pub fn direct_messages_decoder() -> decode.Decoder(List(DirectMessage)) {
+  use messages <- decode.field(
+    "messages",
+    decode.list(direct_message_decoder()),
+  )
+  decode.success(messages)
+}
+
+pub type ConversationSummary {
+  ConversationSummary(
+    id: Int,
+    other_user_id: Int,
+    other_username: String,
+    last_message: option.Option(DirectMessage),
+    unread_count: Int,
+    updated_at: Int,
+  )
+}
+
+pub fn conversation_summary_to_json(
+  conversation: ConversationSummary,
+) -> json.Json {
+  let ConversationSummary(
+    id:,
+    other_user_id:,
+    other_username:,
+    last_message:,
+    unread_count:,
+    updated_at:,
+  ) = conversation
+  json.object([
+    #("id", json.int(id)),
+    #("other_user_id", json.int(other_user_id)),
+    #("other_username", json.string(other_username)),
+    #("last_message", json.nullable(last_message, direct_message_to_json)),
+    #("unread_count", json.int(unread_count)),
+    #("updated_at", json.int(updated_at)),
+  ])
+}
+
+pub fn conversation_summary_decoder() -> decode.Decoder(ConversationSummary) {
+  use id <- decode.field("id", decode.int)
+  use other_user_id <- decode.field("other_user_id", decode.int)
+  use other_username <- decode.field("other_username", decode.string)
+  use last_message <- decode.field(
+    "last_message",
+    decode.optional(direct_message_decoder()),
+  )
+  use unread_count <- decode.field("unread_count", decode.int)
+  use updated_at <- decode.field("updated_at", decode.int)
+  decode.success(ConversationSummary(
+    id:,
+    other_user_id:,
+    other_username:,
+    last_message:,
+    unread_count:,
+    updated_at:,
+  ))
+}
+
+pub fn conversations_decoder() -> decode.Decoder(List(ConversationSummary)) {
+  use conversations <- decode.field(
+    "conversations",
+    decode.list(conversation_summary_decoder()),
+  )
+  decode.success(conversations)
+}
+
+pub type WsClientEvent {
+  SendMessage(
+    recipient_id: Int,
+    body: String,
+    post_id: option.Option(Int),
+  )
+  MarkConversationRead(conversation_id: Int)
+  WsPing
+}
+
+pub fn ws_client_event_to_json(event: WsClientEvent) -> json.Json {
+  case event {
+    SendMessage(recipient_id:, body:, post_id:) ->
+      json.object([
+        #("type", json.string("send_message")),
+        #("recipient_id", json.int(recipient_id)),
+        #("body", json.string(body)),
+        #("post_id", json.nullable(post_id, json.int)),
+      ])
+    MarkConversationRead(conversation_id:) ->
+      json.object([
+        #("type", json.string("mark_read")),
+        #("conversation_id", json.int(conversation_id)),
+      ])
+    WsPing -> json.object([#("type", json.string("ping"))])
+  }
+}
+
+pub fn ws_client_event_decoder() -> decode.Decoder(WsClientEvent) {
+  use event_type <- decode.field("type", decode.string)
+  case event_type {
+    "send_message" -> {
+      use recipient_id <- decode.field("recipient_id", decode.int)
+      use body <- decode.field("body", decode.string)
+      use post_id <- decode.optional_field(
+        "post_id",
+        None,
+        decode.optional(decode.int),
+      )
+      decode.success(SendMessage(recipient_id:, body:, post_id:))
+    }
+    "mark_read" -> {
+      use conversation_id <- decode.field("conversation_id", decode.int)
+      decode.success(MarkConversationRead(conversation_id:))
+    }
+    "ping" -> decode.success(WsPing)
+    _ -> decode.failure(WsPing, "WsClientEvent")
+  }
+}
+
+pub type WsServerEvent {
+  NewMessage(message: DirectMessage, conversation: ConversationSummary)
+  ConversationRead(conversation_id: Int, reader_id: Int, read_at: Int)
+  WsError(message: String)
+  WsPong
+}
+
+pub fn ws_server_event_to_json(event: WsServerEvent) -> json.Json {
+  case event {
+    NewMessage(message:, conversation:) ->
+      json.object([
+        #("type", json.string("new_message")),
+        #("message", direct_message_to_json(message)),
+        #("conversation", conversation_summary_to_json(conversation)),
+      ])
+    ConversationRead(conversation_id:, reader_id:, read_at:) ->
+      json.object([
+        #("type", json.string("conversation_read")),
+        #("conversation_id", json.int(conversation_id)),
+        #("reader_id", json.int(reader_id)),
+        #("read_at", json.int(read_at)),
+      ])
+    WsError(message:) ->
+      json.object([
+        #("type", json.string("error")),
+        #("message", json.string(message)),
+      ])
+    WsPong -> json.object([#("type", json.string("pong"))])
+  }
+}
+
+pub fn ws_server_event_decoder() -> decode.Decoder(WsServerEvent) {
+  use event_type <- decode.field("type", decode.string)
+  case event_type {
+    "new_message" -> {
+      use message <- decode.field("message", direct_message_decoder())
+      use conversation <- decode.field(
+        "conversation",
+        conversation_summary_decoder(),
+      )
+      decode.success(NewMessage(message:, conversation:))
+    }
+    "conversation_read" -> {
+      use conversation_id <- decode.field("conversation_id", decode.int)
+      use reader_id <- decode.field("reader_id", decode.int)
+      use read_at <- decode.field("read_at", decode.int)
+      decode.success(ConversationRead(conversation_id:, reader_id:, read_at:))
+    }
+    "error" -> {
+      use message <- decode.field("message", decode.string)
+      decode.success(WsError(message:))
+    }
+    "pong" -> decode.success(WsPong)
+    _ -> decode.failure(WsPong, "WsServerEvent")
+  }
 }
 
 pub fn current_time() -> Int {

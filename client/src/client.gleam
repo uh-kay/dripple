@@ -4,6 +4,7 @@ import client/page/create_post
 import client/page/follow
 import client/page/home
 import client/page/login
+import client/page/messages
 import client/page/profile
 import client/page/register
 import client/page/report
@@ -24,15 +25,59 @@ import lustre/attribute
 import lustre/effect.{type Effect}
 import lustre/element.{type Element}
 import lustre/element/html
+import off_topic.{type Subscription}
 import plinth/browser/clipboard
+import plinth/browser/location
+import plinth/browser/window
 import rsvp
 import shared
 
 pub fn main() -> Nil {
-  let app = lustre.application(init, update, view)
+  let app = off_topic.application(init:, update:, subscriptions:, view:)
   let assert Ok(_) = lustre.start(app, "#app", Nil)
 
   Nil
+}
+
+fn ws_url() -> String {
+  let current = case
+    window.self() |> window.location() |> location.href() |> uri.parse()
+  {
+    Ok(parsed) -> parsed
+    Error(_) -> uri.empty
+  }
+
+  let scheme = case current.scheme {
+    Some("https") -> "wss"
+    _ -> "ws"
+  }
+
+  let host = option.unwrap(current.host, "localhost")
+
+  case host, current.port {
+    "localhost", Some(1234) | "127.0.0.1", Some(1234) ->
+      "ws://localhost:8000/v1/ws"
+    _, Some(port) ->
+      scheme <> "://" <> host <> ":" <> int.to_string(port) <> "/v1/ws"
+    _, None -> scheme <> "://" <> host <> "/v1/ws"
+  }
+}
+
+fn subscriptions(model: Model) -> Subscription(Message) {
+  case model {
+    LoggedIn(logged_in) ->
+      case logged_in.current_user {
+        Some(user) if user.mod_action != Some(shared.Banned) ->
+          off_topic.websocket(
+            url: ws_url(),
+            on_open: WsOpened,
+            on_message: WsReceived,
+            on_error: WsErrored,
+          )
+        _ -> off_topic.none()
+      }
+    Public(_) -> off_topic.none()
+  }
 }
 
 pub type Model {
@@ -69,6 +114,19 @@ pub type LoggedInModel {
     reports: List(shared.Report),
     navbar_search: component.UserSearchModel,
     following_search: component.UserSearchModel,
+    ws_connected: Bool,
+    conversations: List(shared.ConversationSummary),
+    active_conversation_id: option.Option(Int),
+    active_messages: List(shared.DirectMessage),
+    loading_conversations: Bool,
+    loading_messages: Bool,
+    chat_draft: String,
+    sending_chat: Bool,
+    dm_error: option.Option(String),
+    dm_modal_post: option.Option(component.DisplayPost),
+    dm_modal_draft: String,
+    dm_modal_sending: Bool,
+    dm_modal_error: option.Option(String),
   )
 }
 
@@ -85,6 +143,7 @@ type Message {
   NavbarMessage(component.NavbarMessage)
   // PostActionMessage(component.PostActionMessage)
   ReportMessage(component.ReportMessage)
+  DmModalMessage(component.DmModalMessage)
 
   HomeMessage(home.Message)
   LoginMessage(login.Message)
@@ -95,6 +154,22 @@ type Message {
   FollowingMessage(follow.Message)
   ProfileMessage(profile.Message)
   ReportPageMessage(report.Message)
+  MessagesPageMessage(messages.Message)
+
+  WsOpened
+  WsReceived(off_topic.WebsocketMessage)
+  WsErrored(String)
+
+  ServerReturnedConversations(
+    Result(List(shared.ConversationSummary), rsvp.Error(String)),
+  )
+  ServerReturnedConversationMessages(
+    conversation_id: Int,
+    res: Result(List(shared.DirectMessage), rsvp.Error(String)),
+  )
+  ServerMarkedConversationRead(
+    Result(response.Response(String), rsvp.Error(String)),
+  )
 
   UserClickedShareButton(post_id: String, text: String)
   LinkCopied(Result(Nil, String))
@@ -140,7 +215,8 @@ fn init(_) -> #(Model, Effect(Message)) {
     | route.CreatePost
     | route.Home
     | route.Following
-    | route.Report -> get_auth_user()
+    | route.Report
+    | route.Messages(_) -> get_auth_user()
     _ -> get_optional_auth_user()
   }
   let token = case initial_route {
@@ -260,6 +336,22 @@ fn set_user(model: PublicModel, user: shared.AuthUser) {
       reports: [],
       navbar_search: component.empty_user_search(),
       following_search: component.empty_user_search(),
+      ws_connected: False,
+      conversations: [],
+      active_conversation_id: case model.shared_state.current_route {
+        route.Messages(conv_id) -> conv_id
+        _ -> None
+      },
+      active_messages: [],
+      loading_conversations: False,
+      loading_messages: False,
+      chat_draft: "",
+      sending_chat: False,
+      dm_error: None,
+      dm_modal_post: None,
+      dm_modal_draft: "",
+      dm_modal_sending: False,
+      dm_modal_error: None,
     ),
   )
 }
@@ -319,6 +411,49 @@ fn update_create_post_page(
     }
     Public(_) -> #(model, effect.none())
   }
+}
+
+fn handle_open_dm_modal(
+  model: Model,
+  post: component.DisplayPost,
+) -> #(Model, Effect(Message)) {
+  case model {
+    LoggedIn(logged_in) ->
+      case logged_in.current_user {
+        Some(shared.AuthUser(mod_action: None, ..)) -> #(
+          LoggedIn(
+            LoggedInModel(
+              ..logged_in,
+              dm_modal_post: Some(post),
+              dm_modal_draft: "",
+              dm_modal_sending: False,
+              dm_modal_error: None,
+            ),
+          ),
+          effect.none(),
+        )
+        _ -> #(model, effect.none())
+      }
+    Public(_) -> #(model, effect.none())
+  }
+}
+
+fn upsert_conversation(
+  conversations: List(shared.ConversationSummary),
+  updated: shared.ConversationSummary,
+) -> List(shared.ConversationSummary) {
+  let others = list.filter(conversations, fn(c) { c.id != updated.id })
+  [updated, ..others]
+  |> list.sort(fn(a, b) { int.compare(b.updated_at, a.updated_at) })
+}
+
+fn total_unread_dms(conversations: List(shared.ConversationSummary)) -> Int {
+  list.fold(conversations, 0, fn(acc, conv) { acc + conv.unread_count })
+}
+
+fn send_ws_event(event: shared.WsClientEvent) -> Effect(Message) {
+  let payload = shared.ws_client_event_to_json(event) |> json.to_string
+  off_topic.websocket_send(url: ws_url(), data: off_topic.TextFrame(payload))
 }
 
 fn handle_delete_post(model: Model, id: String) {
@@ -578,6 +713,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             )
             Public(_) -> #(model, effect.none())
           }
+        home.PostActionMessage(component.UserClickedMessageButton(post:)) ->
+          handle_open_dm_modal(model, post)
         home.PostActionMessage(component.UserClickedReportButton(username:)) -> {
           case model {
             LoggedIn(model) -> #(
@@ -665,7 +802,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     set_user(model, login_info.user)
                       |> set_route(route.Home)
                       |> set_loading_posts(True),
-                    fetch_posts(1),
+                    effect.batch([
+                      fetch_posts(1),
+                      fetch_conversations(),
+                    ]),
                   )
                 }
               }
@@ -999,20 +1139,53 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   set_user(model, user)
                     |> set_route(route.Profile)
                     |> set_loading_posts(True),
-                  profile.fetch_auth_user_profile(
-                    model.shared_state.current_page,
-                  )
-                    |> effect.map(ProfileMessage),
+                  effect.batch([
+                    profile.fetch_auth_user_profile(
+                      model.shared_state.current_page,
+                    )
+                      |> effect.map(ProfileMessage),
+                    fetch_conversations(),
+                  ]),
                 )
                 route.Following -> #(
                   set_user(model, user) |> set_route(route.Following),
-                  follow.fetch_followed_users() |> effect.map(FollowingMessage),
+                  effect.batch([
+                    follow.fetch_followed_users()
+                      |> effect.map(FollowingMessage),
+                    fetch_conversations(),
+                  ]),
                 )
                 route.Report -> #(
                   set_user(model, user) |> set_route(route.Report),
-                  report.fetch_pending_reports()
-                    |> effect.map(ReportPageMessage),
+                  effect.batch([
+                    report.fetch_pending_reports()
+                      |> effect.map(ReportPageMessage),
+                    fetch_conversations(),
+                  ]),
                 )
+                route.Messages(maybe_conv_id) -> {
+                  let base = set_user(model, user)
+                  let next_model = case base {
+                    LoggedIn(logged_in) ->
+                      LoggedIn(
+                        LoggedInModel(
+                          ..logged_in,
+                          loading_conversations: True,
+                          loading_messages: option.is_some(maybe_conv_id),
+                        ),
+                      )
+                    other -> other
+                  }
+                  let effects = case maybe_conv_id {
+                    Some(conv_id) -> [
+                      fetch_conversations(),
+                      fetch_conversation_messages(conv_id),
+                      mark_conversation_read_http(conv_id),
+                    ]
+                    None -> [fetch_conversations()]
+                  }
+                  #(next_model, effect.batch(effects))
+                }
                 route.Login | route.Home -> #(
                   set_user(model, user)
                     |> set_route(route.Home)
@@ -1020,9 +1193,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   effect.batch([
                     fetch_posts(model.shared_state.current_page),
                     fetch_reported_users(),
+                    fetch_conversations(),
                   ]),
                 )
-                _ -> #(set_user(model, user), effect.none())
+                _ -> #(set_user(model, user), fetch_conversations())
               }
           }
         Error(err) ->
@@ -1225,6 +1399,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                 Public(_) -> #(model, effect.none())
               }
             }
+            component.UserClickedMessageButton(post:) ->
+              handle_open_dm_modal(model, post)
             component.UserClickedReportButton(username:) ->
               case model {
                 LoggedIn(model) -> #(
@@ -1372,6 +1548,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             component.UserClickedShareButton(post_id:, text:) ->
               handle_share_button(model, post_id, text)
             component.UserClickedRepostButton(_) -> #(model, effect.none())
+            component.UserClickedMessageButton(post:) ->
+              handle_open_dm_modal(model, post)
             component.UserClickedReportButton(_) -> #(model, effect.none())
             component.UserClickedDeletePostButton(id:) ->
               handle_delete_post(model, id)
@@ -1389,9 +1567,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   effect.batch([
                     fetch_profile(username, model.shared_state.current_page),
                     fetch_reported_users(),
+                    fetch_conversations(),
                   ]),
                 )
-                _ -> #(set_user(model, user), effect.none())
+                _ -> #(set_user(model, user), fetch_conversations())
               }
           }
         Error(err) ->
@@ -1806,6 +1985,412 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             )
           }
       }
+    DmModalMessage(msg) ->
+      case model {
+        Public(_) -> #(model, effect.none())
+        LoggedIn(logged_in) ->
+          case msg {
+            component.UserTypedDmDraft(value) -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..logged_in,
+                  dm_modal_draft: value,
+                  dm_modal_error: None,
+                ),
+              ),
+              effect.none(),
+            )
+            component.UserClickedCancelDm -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..logged_in,
+                  dm_modal_post: None,
+                  dm_modal_draft: "",
+                  dm_modal_sending: False,
+                  dm_modal_error: None,
+                ),
+              ),
+              effect.none(),
+            )
+            component.UserSubmittedDm ->
+              case logged_in.dm_modal_post, logged_in.ws_connected {
+                Some(post), True -> {
+                  let trimmed = string.trim(logged_in.dm_modal_draft)
+                  case trimmed {
+                    "" -> #(
+                      LoggedIn(
+                        LoggedInModel(
+                          ..logged_in,
+                          dm_modal_error: Some("Message cannot be empty."),
+                        ),
+                      ),
+                      effect.none(),
+                    )
+                    body -> #(
+                      LoggedIn(
+                        LoggedInModel(
+                          ..logged_in,
+                          dm_modal_sending: True,
+                          dm_modal_error: None,
+                        ),
+                      ),
+                      send_ws_event(shared.SendMessage(
+                        recipient_id: post.author_id,
+                        body:,
+                        post_id: Some(post.id),
+                      )),
+                    )
+                  }
+                }
+                Some(_), False -> #(
+                  LoggedIn(
+                    LoggedInModel(
+                      ..logged_in,
+                      dm_modal_error: Some(
+                        "Messaging connection is not ready. Please try again.",
+                      ),
+                    ),
+                  ),
+                  effect.none(),
+                )
+                None, _ -> #(LoggedIn(logged_in), effect.none())
+              }
+          }
+      }
+    MessagesPageMessage(msg) ->
+      case model {
+        Public(_) -> #(model, effect.none())
+        LoggedIn(logged_in) ->
+          case msg {
+            messages.UserSelectedConversation(conversation_id) -> {
+              let next_conversations =
+                list.map(logged_in.conversations, fn(conv) {
+                  case conv.id == conversation_id {
+                    True ->
+                      shared.ConversationSummary(..conv, unread_count: 0)
+                    False -> conv
+                  }
+                })
+              let read_effect = case logged_in.ws_connected {
+                True ->
+                  send_ws_event(shared.MarkConversationRead(conversation_id:))
+                False -> mark_conversation_read_http(conversation_id)
+              }
+              #(
+                LoggedIn(
+                  LoggedInModel(
+                    ..logged_in,
+                    conversations: next_conversations,
+                    active_conversation_id: Some(conversation_id),
+                    active_messages: [],
+                    loading_messages: True,
+                    dm_error: None,
+                  ),
+                ),
+                effect.batch([
+                  fetch_conversation_messages(conversation_id),
+                  read_effect,
+                ]),
+              )
+            }
+            messages.UserTypedMessage(value) -> #(
+              LoggedIn(
+                LoggedInModel(..logged_in, chat_draft: value, dm_error: None),
+              ),
+              effect.none(),
+            )
+            messages.UserSubmittedMessage ->
+              case logged_in.active_conversation_id, logged_in.ws_connected {
+                Some(active_id), True -> {
+                  let active_conv =
+                    list.find(logged_in.conversations, fn(c) {
+                      c.id == active_id
+                    })
+                  let trimmed = string.trim(logged_in.chat_draft)
+                  case active_conv, trimmed {
+                    Ok(conv), body if body != "" -> #(
+                      LoggedIn(
+                        LoggedInModel(
+                          ..logged_in,
+                          sending_chat: True,
+                          dm_error: None,
+                        ),
+                      ),
+                      send_ws_event(shared.SendMessage(
+                        recipient_id: conv.other_user_id,
+                        body:,
+                        post_id: None,
+                      )),
+                    )
+                    _, _ -> #(LoggedIn(logged_in), effect.none())
+                  }
+                }
+                _, False -> #(
+                  LoggedIn(
+                    LoggedInModel(
+                      ..logged_in,
+                      dm_error: Some(
+                        "Messaging connection is not ready. Reconnecting...",
+                      ),
+                    ),
+                  ),
+                  effect.none(),
+                )
+                None, _ -> #(LoggedIn(logged_in), effect.none())
+              }
+          }
+      }
+    WsOpened ->
+      case model {
+        LoggedIn(logged_in) -> #(
+          LoggedIn(LoggedInModel(..logged_in, ws_connected: True)),
+          fetch_conversations(),
+        )
+        Public(_) -> #(model, effect.none())
+      }
+    WsErrored(_) ->
+      case model {
+        LoggedIn(logged_in) -> #(
+          LoggedIn(LoggedInModel(..logged_in, ws_connected: False)),
+          effect.none(),
+        )
+        Public(_) -> #(model, effect.none())
+      }
+    WsReceived(frame) ->
+      case model, frame {
+        LoggedIn(logged_in), off_topic.TextFrame(raw) ->
+          handle_ws_server_text(logged_in, raw)
+        _, _ -> #(model, effect.none())
+      }
+    ServerReturnedConversations(res) ->
+      case model {
+        Public(_) -> #(model, effect.none())
+        LoggedIn(logged_in) ->
+          case res {
+            Ok(conversations) -> {
+              let next_active = case
+                logged_in.active_conversation_id,
+                logged_in.shared_state.current_route,
+                conversations
+              {
+                Some(id), _, _ -> Some(id)
+                None, route.Messages(_), [first, ..] -> Some(first.id)
+                _, _, _ -> None
+              }
+              let load_effect = case
+                logged_in.active_conversation_id,
+                next_active,
+                logged_in.shared_state.current_route
+              {
+                None, Some(conv_id), route.Messages(_) ->
+                  effect.batch([
+                    fetch_conversation_messages(conv_id),
+                    mark_conversation_read_http(conv_id),
+                  ])
+                _, _, _ -> effect.none()
+              }
+              #(
+                LoggedIn(
+                  LoggedInModel(
+                    ..logged_in,
+                    conversations:,
+                    active_conversation_id: next_active,
+                    loading_conversations: False,
+                    loading_messages: case
+                      logged_in.active_conversation_id,
+                      next_active,
+                      logged_in.shared_state.current_route
+                    {
+                      None, Some(_), route.Messages(_) -> True
+                      _, _, _ -> logged_in.loading_messages
+                    },
+                  ),
+                ),
+                load_effect,
+              )
+            }
+            Error(_) -> #(
+              LoggedIn(LoggedInModel(..logged_in, loading_conversations: False)),
+              effect.none(),
+            )
+          }
+      }
+    ServerReturnedConversationMessages(conversation_id:, res:) ->
+      case model {
+        Public(_) -> #(model, effect.none())
+        LoggedIn(logged_in) ->
+          case logged_in.active_conversation_id == Some(conversation_id) {
+            False -> #(LoggedIn(logged_in), effect.none())
+            True ->
+              case res {
+                Ok(msgs) -> #(
+                  LoggedIn(
+                    LoggedInModel(
+                      ..logged_in,
+                      active_messages: msgs,
+                      loading_messages: False,
+                    ),
+                  ),
+                  effect.none(),
+                )
+                Error(err) -> #(
+                  LoggedIn(
+                    LoggedInModel(
+                      ..logged_in,
+                      loading_messages: False,
+                      dm_error: Some(rsvp_error_to_string(err)),
+                    ),
+                  ),
+                  effect.none(),
+                )
+              }
+          }
+      }
+    ServerMarkedConversationRead(_) -> #(model, effect.none())
+  }
+}
+
+fn handle_ws_server_text(
+  logged_in: LoggedInModel,
+  raw: String,
+) -> #(Model, Effect(Message)) {
+  case json.parse(raw, shared.ws_server_event_decoder()) {
+    Error(_) -> #(LoggedIn(logged_in), effect.none())
+    Ok(shared.WsPong) -> #(LoggedIn(logged_in), effect.none())
+    Ok(shared.WsError(message:)) -> #(
+      LoggedIn(
+        LoggedInModel(
+          ..logged_in,
+          sending_chat: False,
+          dm_error: Some(message),
+          dm_modal_sending: False,
+          dm_modal_error: case logged_in.dm_modal_post {
+            Some(_) -> Some(message)
+            None -> logged_in.dm_modal_error
+          },
+        ),
+      ),
+      effect.none(),
+    )
+    Ok(shared.ConversationRead(conversation_id:, reader_id:, read_at:)) -> {
+      let is_self = case logged_in.current_user {
+        Some(user) -> user.id == reader_id
+        None -> False
+      }
+      let next_conversations = case is_self {
+        True ->
+          list.map(logged_in.conversations, fn(conv) {
+            case conv.id == conversation_id {
+              True -> shared.ConversationSummary(..conv, unread_count: 0)
+              False -> conv
+            }
+          })
+        False -> logged_in.conversations
+      }
+      let next_messages = case
+        logged_in.active_conversation_id == Some(conversation_id)
+      {
+        True ->
+          list.map(logged_in.active_messages, fn(msg) {
+            case msg.sender_id != reader_id && option.is_none(msg.read_at) {
+              True -> shared.DirectMessage(..msg, read_at: Some(read_at))
+              False -> msg
+            }
+          })
+        False -> logged_in.active_messages
+      }
+      #(
+        LoggedIn(
+          LoggedInModel(
+            ..logged_in,
+            conversations: next_conversations,
+            active_messages: next_messages,
+          ),
+        ),
+        effect.none(),
+      )
+    }
+    Ok(shared.NewMessage(message:, conversation:)) -> {
+      let is_from_me = case logged_in.current_user {
+        Some(user) -> user.id == message.sender_id
+        None -> False
+      }
+      let is_active_open = case
+        logged_in.shared_state.current_route,
+        logged_in.active_conversation_id
+      {
+        route.Messages(_), Some(id) -> id == message.conversation_id
+        _, _ -> False
+      }
+
+      let adjusted_conv = case is_active_open && !is_from_me {
+        True -> shared.ConversationSummary(..conversation, unread_count: 0)
+        False -> conversation
+      }
+
+      let next_conversations =
+        upsert_conversation(logged_in.conversations, adjusted_conv)
+
+      let next_messages = case
+        logged_in.active_conversation_id == Some(message.conversation_id)
+      {
+        True -> {
+          let already_exists =
+            list.any(logged_in.active_messages, fn(m) { m.id == message.id })
+          case already_exists {
+            True -> logged_in.active_messages
+            False -> list.append(logged_in.active_messages, [message])
+          }
+        }
+        False -> logged_in.active_messages
+      }
+
+      let #(dm_modal_post, dm_modal_draft, dm_modal_sending, dm_modal_error) = case
+        is_from_me && logged_in.dm_modal_sending
+      {
+        True -> #(None, "", False, None)
+        False -> #(
+          logged_in.dm_modal_post,
+          logged_in.dm_modal_draft,
+          logged_in.dm_modal_sending,
+          logged_in.dm_modal_error,
+        )
+      }
+
+      let #(chat_draft, sending_chat) = case
+        is_from_me
+        && logged_in.sending_chat
+        && logged_in.active_conversation_id == Some(message.conversation_id)
+      {
+        True -> #("", False)
+        False -> #(logged_in.chat_draft, logged_in.sending_chat)
+      }
+
+      let read_effect = case is_active_open && !is_from_me {
+        True ->
+          send_ws_event(shared.MarkConversationRead(
+            conversation_id: message.conversation_id,
+          ))
+        False -> effect.none()
+      }
+
+      #(
+        LoggedIn(
+          LoggedInModel(
+            ..logged_in,
+            conversations: next_conversations,
+            active_messages: next_messages,
+            chat_draft:,
+            sending_chat:,
+            dm_modal_post:,
+            dm_modal_draft:,
+            dm_modal_sending:,
+            dm_modal_error:,
+          ),
+        ),
+        read_effect,
+      )
+    }
   }
 }
 
@@ -1843,7 +2428,11 @@ fn layout(
         component.navbar(model.current_user, Some(model.navbar_search))
           |> element.map(NavbarMessage),
         case model.current_user {
-          Some(_) -> component.action_list(model.shared_state.current_route)
+          Some(_) ->
+            component.action_list(
+              model.shared_state.current_route,
+              total_unread_dms(model.conversations),
+            )
           None -> element.none()
         },
         view |> element.map(message),
@@ -1855,6 +2444,18 @@ fn layout(
               None -> element.none()
             }
           False -> element.none()
+        },
+        case model.dm_modal_post {
+          Some(post) ->
+            component.dm_modal(
+              post,
+              model.dm_modal_draft,
+              model.dm_modal_sending,
+              model.dm_modal_error,
+              model.ws_connected,
+            )
+            |> element.map(DmModalMessage)
+          None -> element.none()
         },
       ],
     ),
@@ -1945,6 +2546,23 @@ fn view_logged_in(model: LoggedInModel) {
         )),
         ReportPageMessage,
       )
+    route.Messages(_) ->
+      layout(
+        model,
+        messages.view(messages.Model(
+          current_user: model.current_user,
+          conversations: model.conversations,
+          active_conversation_id: model.active_conversation_id,
+          messages: model.active_messages,
+          loading_conversations: model.loading_conversations,
+          loading_messages: model.loading_messages,
+          draft: model.chat_draft,
+          sending: model.sending_chat,
+          error: model.dm_error,
+          ws_connected: model.ws_connected,
+        )),
+        MessagesPageMessage,
+      )
   }
 }
 
@@ -1996,7 +2614,8 @@ fn view_public(model: PublicModel) {
     | route.Home
     | route.Profile
     | route.NotFound
-    | route.Report -> element.none()
+    | route.Report
+    | route.Messages(_) -> element.none()
   }
 }
 
@@ -2154,6 +2773,32 @@ fn logout() -> Effect(Message) {
   let body = json.null()
 
   rsvp.delete(url, body, handler)
+}
+
+fn fetch_conversations() -> Effect(Message) {
+  let url = "/v1/conversations"
+  let handler =
+    rsvp.expect_json(shared.conversations_decoder(), ServerReturnedConversations)
+  rsvp.get(url, handler)
+}
+
+fn fetch_conversation_messages(conversation_id: Int) -> Effect(Message) {
+  let url =
+    "/v1/conversations/"
+    <> int.to_string(conversation_id)
+    <> "/messages?page=1&limit=50"
+  let handler =
+    rsvp.expect_json(
+      shared.direct_messages_decoder(),
+      ServerReturnedConversationMessages(conversation_id:, res: _),
+    )
+  rsvp.get(url, handler)
+}
+
+fn mark_conversation_read_http(conversation_id: Int) -> Effect(Message) {
+  let url = "/v1/conversations/" <> int.to_string(conversation_id) <> "/read"
+  let handler = rsvp.expect_ok_response(ServerMarkedConversationRead)
+  rsvp.post(url, json.null(), handler)
 }
 
 fn rsvp_error_to_string(err: rsvp.Error(String)) {

@@ -17,8 +17,15 @@ import shared
 pub type PostActionMessage {
   UserClickedShareButton(post_id: String, text: String)
   UserClickedRepostButton(post: DisplayPost)
+  UserClickedMessageButton(post: DisplayPost)
   UserClickedReportButton(username: String)
   UserClickedDeletePostButton(id: String)
+}
+
+pub type DmModalMessage {
+  UserTypedDmDraft(String)
+  UserClickedCancelDm
+  UserSubmittedDm
 }
 
 pub type UserSearchModel {
@@ -215,14 +222,33 @@ pub fn followed_post_to_display_post(post: shared.FollowedUserPost) {
   )
 }
 
-pub fn action_list(current_route: route.Route) {
-  let link_class = fn(route) {
-    let active = case current_route == route {
+pub fn display_post_to_context(post: DisplayPost) -> shared.PostContext {
+  shared.PostContext(
+    id: post.id,
+    title: post.title,
+    body: post.body,
+    link: post.link,
+    image_url: post.image_url,
+    author_id: post.author_id,
+    author_username: post.author,
+    created_at: post.created_at,
+  )
+}
+
+pub fn action_list(current_route: route.Route, unread_dm_count: Int) {
+  let link_class = fn(is_active: Bool) {
+    let active = case is_active {
       True -> "font-bold text-dripple-accent"
       False -> "text-dripple-text"
     }
 
-    "flex gap-2 hover:text-dripple-accent transition-colors " <> active
+    "flex items-center gap-2 hover:text-dripple-accent transition-colors "
+    <> active
+  }
+
+  let is_messages_route = case current_route {
+    route.Messages(_) -> True
+    _ -> False
   }
 
   html.div(
@@ -230,7 +256,7 @@ pub fn action_list(current_route: route.Route) {
     [
       html.a(
         [
-          attribute.class(link_class(route.Profile)),
+          attribute.class(link_class(current_route == route.Profile)),
           attribute.href("/profile"),
         ],
         [
@@ -240,7 +266,7 @@ pub fn action_list(current_route: route.Route) {
       ),
       html.a(
         [
-          attribute.class("mt-4 " <> link_class(route.Following)),
+          attribute.class("mt-4 " <> link_class(current_route == route.Following)),
           attribute.href("/following"),
         ],
         [
@@ -248,7 +274,28 @@ pub fn action_list(current_route: route.Route) {
           html.text("Following"),
         ],
       ),
-      // html.a([], [html.text("Settings")]),
+      html.a(
+        [
+          attribute.class("mt-4 " <> link_class(is_messages_route)),
+          attribute.href("/messages"),
+        ],
+        [
+          icon.mail(),
+          html.text("Messages"),
+          case unread_dm_count > 0 {
+            True ->
+              html.span(
+                [
+                  attribute.class(
+                    "ml-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-dripple-accent text-dripple-base",
+                  ),
+                ],
+                [html.text(int.to_string(unread_dm_count))],
+              )
+            False -> element.none()
+          },
+        ],
+      ),
     ],
   )
 }
@@ -382,6 +429,11 @@ pub fn post_action_buttons(
   let is_reposted = list.contains(model.reposted_posts, post_id)
   let has_repost_button = can_perform_action(user, shared.Banned) && !is_author
 
+  let has_message_button = case user {
+    Some(u) -> !is_author && option.is_none(u.mod_action)
+    None -> False
+  }
+
   let is_shared = list.contains(model.shared_posts, post_id)
   let share_text = case post.link {
     Some(link) -> link
@@ -457,6 +509,34 @@ pub fn post_action_buttons(
                     False -> "Repost"
                   }),
                 ],
+              ),
+            ],
+          )
+        False -> element.none()
+      },
+      case has_message_button {
+        True ->
+          html.button(
+            [
+              attribute.type_("button"),
+              attribute.class("flex items-center gap-1.5 cursor-pointer group"),
+              event.on_click(UserClickedMessageButton(post)),
+            ],
+            [
+              html.div([attribute.class("relative w-5 h-5")], [
+                icon.message_circle([
+                  attribute.class(
+                    "group-hover:text-dripple-accent transition-colors duration-200",
+                  ),
+                ]),
+              ]),
+              html.p(
+                [
+                  attribute.class(
+                    "transition-colors duration-200 group-hover:text-dripple-accent",
+                  ),
+                ],
+                [html.text("Message")],
               ),
             ],
           )
@@ -958,6 +1038,226 @@ pub fn report_modal(reportee: String) {
                     html.text("Submit"),
                   ],
                 ),
+              ]),
+            ],
+          ),
+        ],
+      ),
+    ],
+  )
+}
+
+pub fn post_context_card(post: shared.PostContext) {
+  let snippet = case string.length(post.body) > 160 {
+    True -> string.slice(post.body, 0, 160) <> "..."
+    False -> post.body
+  }
+
+  html.div(
+    [
+      attribute.class(
+        "rounded-lg border border-dripple-border bg-dripple-base/60 p-3 text-left space-y-1.5",
+      ),
+    ],
+    [
+      html.div(
+        [
+          attribute.class(
+            "flex items-center justify-between gap-2 text-xs text-dripple-muted",
+          ),
+        ],
+        [
+          html.a(
+            [
+              attribute.href("/users/" <> post.author_username),
+              attribute.class(
+                "font-medium text-dripple-link hover:underline truncate",
+              ),
+            ],
+            [html.text("@" <> post.author_username)],
+          ),
+          html.span([attribute.class("shrink-0")], [
+            html.text(
+              shared.format_day(timestamp.from_unix_seconds(post.created_at)),
+            ),
+          ]),
+        ],
+      ),
+      case post.title {
+        Some(title) ->
+          html.p(
+            [
+              attribute.class(
+                "text-sm font-semibold text-dripple-text break-words",
+              ),
+            ],
+            [html.text(title)],
+          )
+        None -> element.none()
+      },
+      case string.trim(snippet) {
+        "" -> element.none()
+        text ->
+          html.p(
+            [
+              attribute.class(
+                "text-xs text-dripple-text/90 whitespace-pre-wrap break-words",
+              ),
+            ],
+            [html.text(text)],
+          )
+      },
+      case post.image_url {
+        Some(img) ->
+          html.img([
+            attribute.src(img),
+            attribute.alt(option.unwrap(post.title, "Post image")),
+            attribute.class(
+              "mt-1 max-h-32 w-full object-cover rounded-md border border-dripple-border",
+            ),
+          ])
+        None -> element.none()
+      },
+      case post.link {
+        Some(link) ->
+          html.a(
+            [
+              attribute.href(link),
+              attribute.target("_blank"),
+              attribute.rel("noopener noreferrer"),
+              attribute.class(
+                "block text-xs text-dripple-link hover:underline truncate",
+              ),
+            ],
+            [html.text(link)],
+          )
+        None -> element.none()
+      },
+    ],
+  )
+}
+
+pub fn dm_modal(
+  post: DisplayPost,
+  draft: String,
+  sending: Bool,
+  error: option.Option(String),
+  ws_connected: Bool,
+) {
+  let trimmed = string.trim(draft)
+  let char_count = string.length(draft)
+  let over_limit = char_count > shared.dm_body_max_length
+  let can_send =
+    ws_connected && !sending && trimmed != "" && !over_limit
+
+  html.div(
+    [
+      attribute.class(
+        "bg-black/60 fixed inset-0 z-50 flex items-center justify-center p-4",
+      ),
+    ],
+    [
+      html.div(
+        [
+          attribute.class(
+            "w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 bg-dripple-surface rounded-xl border border-dripple-border shadow-xl space-y-4",
+          ),
+        ],
+        [
+          html.div([attribute.class("flex items-center justify-between")], [
+            html.h2(
+              [attribute.class("text-lg font-semibold text-dripple-text")],
+              [html.text("Message @" <> post.author)],
+            ),
+            html.button(
+              [
+                attribute.type_("button"),
+                event.on_click(UserClickedCancelDm),
+                attribute.class(
+                  "text-dripple-muted hover:text-dripple-text cursor-pointer p-1",
+                ),
+              ],
+              [icon.x([])],
+            ),
+          ]),
+          html.div([attribute.class("space-y-1")], [
+            html.p([attribute.class("text-xs text-dripple-muted")], [
+              html.text("Replying to post:"),
+            ]),
+            post_context_card(display_post_to_context(post)),
+          ]),
+          case ws_connected {
+            True -> element.none()
+            False ->
+              html.p([attribute.class("text-xs text-dripple-warning")], [
+                html.text("Connecting to messaging server..."),
+              ])
+          },
+          case error {
+            Some(msg) ->
+              html.p([attribute.class("text-sm text-dripple-warning")], [
+                html.text(msg),
+              ])
+            None -> element.none()
+          },
+          html.form(
+            [
+              event.on_submit(fn(_) { UserSubmittedDm }),
+              attribute.class("space-y-3"),
+            ],
+            [
+              html.textarea(
+                [
+                  attribute.name("body"),
+                  attribute.rows(4),
+                  attribute.placeholder(
+                    "Write your message to @" <> post.author <> "...",
+                  ),
+                  attribute.disabled(sending),
+                  attribute.class(style.dripple_input() <> " resize-none"),
+                  event.on_input(UserTypedDmDraft),
+                ],
+                draft,
+              ),
+              html.div([attribute.class("flex items-center justify-between")], [
+                html.span(
+                  [
+                    attribute.class(case over_limit {
+                      True -> "text-xs text-dripple-warning"
+                      False -> "text-xs text-dripple-muted"
+                    }),
+                  ],
+                  [
+                    html.text(
+                      int.to_string(char_count)
+                      <> " / "
+                      <> int.to_string(shared.dm_body_max_length),
+                    ),
+                  ],
+                ),
+                html.div([attribute.class("flex gap-3")], [
+                  html.button(
+                    [
+                      attribute.type_("button"),
+                      event.on_click(UserClickedCancelDm),
+                      style.dripple_button_secondary(),
+                    ],
+                    [html.text("Cancel")],
+                  ),
+                  html.button(
+                    [
+                      attribute.type_("submit"),
+                      attribute.disabled(!can_send),
+                      style.dripple_button(),
+                    ],
+                    [
+                      html.text(case sending {
+                        True -> "Sending..."
+                        False -> "Send"
+                      }),
+                    ],
+                  ),
+                ]),
               ]),
             ],
           ),
