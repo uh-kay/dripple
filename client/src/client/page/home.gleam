@@ -23,7 +23,7 @@ pub type Message {
 
 pub fn view(model: Model) {
   html.div([attribute.class("flex justify-center")], [
-    html.div([attribute.class("max-w-2xl w-full")], [
+    html.div([attribute.class("max-w-2xl w-full min-w-0")], [
       component.post_list_view(
         model.auth_user,
         list.map(model.posts, fn(post) {
@@ -38,6 +38,5 @@ pub fn view(model: Model) {
         UserClickedPage,
       ),
     ]),
-    html.div([], []),
   ])
 }

@@ -2427,15 +2427,26 @@ fn layout(
       [
         component.navbar(model.current_user, Some(model.navbar_search))
           |> element.map(NavbarMessage),
-        case model.current_user {
-          Some(_) ->
-            component.action_list(
-              model.shared_state.current_route,
-              total_unread_dms(model.conversations),
-            )
-          None -> element.none()
-        },
-        view |> element.map(message),
+        html.div(
+          [
+            attribute.class(
+              "mt-4 flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-6",
+            ),
+          ],
+          [
+            case model.current_user {
+              Some(_) ->
+                component.action_list(
+                  model.shared_state.current_route,
+                  total_unread_dms(model.conversations),
+                )
+              None -> element.none()
+            },
+            html.main([attribute.class("flex-1 min-w-0")], [
+              view |> element.map(message),
+            ]),
+          ],
+        ),
         case model.show_report_modal {
           True ->
             case model.pending_report {

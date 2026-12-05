@@ -88,7 +88,7 @@ pub fn navbar(
   html.nav(
     [
       attribute.class(
-        "flex gap-4 p-2 px-5 justify-between items-center rounded-full bg-dripple-surface border border-dripple-border",
+        "flex flex-wrap gap-x-4 gap-y-2 py-2 px-4 sm:px-5 justify-between items-center rounded-2xl sm:rounded-full bg-dripple-surface border border-dripple-border",
       ),
     ],
     [
@@ -108,7 +108,13 @@ pub fn navbar(
         _, _ -> element.none()
       },
 
-      html.div([attribute.class("flex gap-4 shrink-0")], case current_user {
+      html.div(
+        [
+          attribute.class(
+            "flex items-center gap-3 sm:gap-4 shrink-0 text-sm sm:text-base whitespace-nowrap",
+          ),
+        ],
+        case current_user {
         option.Some(user) -> {
           let show_create_post = case user.mod_action {
             Some(user_mod_action) -> user_mod_action == shared.Muted
@@ -251,8 +257,16 @@ pub fn action_list(current_route: route.Route, unread_dm_count: Int) {
     _ -> False
   }
 
-  html.div(
-    [attribute.class("absolute left-0 flex flex-col ml-16 mt-8 text-lg")],
+  html.nav(
+    [
+      attribute.attribute("aria-label", "Primary navigation"),
+      attribute.class(
+        "flex flex-row flex-wrap items-center justify-center gap-x-6 gap-y-2 "
+        <> "px-4 py-2.5 rounded-xl bg-dripple-surface/60 border border-dripple-border/60 text-base "
+        <> "lg:flex-col lg:items-start lg:justify-start lg:gap-4 lg:w-44 xl:w-52 lg:shrink-0 "
+        <> "lg:bg-transparent lg:border-0 lg:p-0 lg:pl-4 xl:pl-8 lg:pt-4 lg:text-lg",
+      ),
+    ],
     [
       html.a(
         [
@@ -266,7 +280,7 @@ pub fn action_list(current_route: route.Route, unread_dm_count: Int) {
       ),
       html.a(
         [
-          attribute.class("mt-4 " <> link_class(current_route == route.Following)),
+          attribute.class(link_class(current_route == route.Following)),
           attribute.href("/following"),
         ],
         [
@@ -276,7 +290,7 @@ pub fn action_list(current_route: route.Route, unread_dm_count: Int) {
       ),
       html.a(
         [
-          attribute.class("mt-4 " <> link_class(is_messages_route)),
+          attribute.class(link_class(is_messages_route)),
           attribute.href("/messages"),
         ],
         [
@@ -301,17 +315,25 @@ pub fn action_list(current_route: route.Route, unread_dm_count: Int) {
 }
 
 pub fn profile_list_view(profile: shared.UserProfile) {
-  html.div([attribute.class("ml-16")], [
-    html.p([attribute.class("font-bold mt-2")], [
-      html.text(profile.username),
-    ]),
-    html.p([attribute.class("mt-2 mb-4")], [
-      html.text(
-        shared.format_day(timestamp.from_unix_seconds(profile.created_at)),
+  html.div(
+    [
+      attribute.class(
+        "w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 "
+        <> "bg-dripple-surface border border-dripple-border rounded-xl p-4 "
+        <> "lg:bg-transparent lg:border-0 lg:p-0",
       ),
-    ]),
-    // html.text(profile.bio)
-  ])
+    ],
+    [
+      html.p([attribute.class("font-bold break-words")], [
+        html.text(profile.username),
+      ]),
+      html.p([attribute.class("mt-1 lg:mt-2 text-sm text-dripple-muted")], [
+        html.text(
+          shared.format_day(timestamp.from_unix_seconds(profile.created_at)),
+        ),
+      ]),
+    ],
+  )
 }
 
 pub fn post_list_view(
@@ -319,7 +341,7 @@ pub fn post_list_view(
   posts posts: List(DisplayPost),
   model model: PostActionModel,
 ) {
-  html.div([attribute.class("max-w-2xl w-full")], [
+  html.div([attribute.class("max-w-2xl w-full min-w-0")], [
     case posts {
       [] ->
         html.p([attribute.class("mt-6")], [
@@ -450,7 +472,7 @@ pub fn post_action_buttons(
   html.div(
     [
       attribute.class(
-        "flex gap-5 mt-3 pt-3 border-t border-dripple-border/60 text-sm text-dripple-muted",
+        "flex flex-wrap gap-x-5 gap-y-2 mt-3 pt-3 border-t border-dripple-border/60 text-sm text-dripple-muted",
       ),
     ],
     [
@@ -984,14 +1006,14 @@ pub fn report_modal(reportee: String) {
   html.div(
     [
       attribute.class(
-        "bg-black/60 fixed inset-0 z-50 flex items-center justify-center",
+        "bg-black/60 fixed inset-0 z-50 flex items-center justify-center p-4",
       ),
     ],
     [
       html.div(
         [
           attribute.class(
-            "p-8 bg-dripple-surface rounded-xl border border-dripple-border shadow-xl",
+            "w-full max-w-md p-6 sm:p-8 bg-dripple-surface rounded-xl border border-dripple-border shadow-xl",
           ),
         ],
         [
@@ -1433,7 +1455,7 @@ pub fn navbar_user_search(model: UserSearchModel) {
         )
       False -> element.none()
     },
-    html.div([attribute.class("relative flex-1 max-w-sm z-50")], [
+    html.div([attribute.class("relative flex-1 min-w-[140px] max-w-sm z-50")], [
       html.div([attribute.class("relative flex items-center")], [
         html.span(
           [

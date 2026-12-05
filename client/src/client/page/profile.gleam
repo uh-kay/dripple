@@ -41,28 +41,35 @@ pub fn fetch_auth_user_profile(page: Int) {
 pub fn view(model: Model) {
   case model.profile {
     option.Some(profile) ->
-      html.div([attribute.class("flex justify-center gap-6 pt-4 px-4")], [
-        html.div([attribute.class("max-w-2xl w-full")], [
-          component.post_list_view(
-            model.current_user,
-            list.map(profile.posts, fn(post) {
-              component.user_post_to_display_post(
-                post,
-                profile.username,
-                profile.id,
-              )
-            }),
-            model.post_action,
-          )
-            |> element.map(PostActionMessage),
-          component.pagination_view(
-            profile.pagination,
-            model.loading,
-            UserClickedPage,
+      html.div(
+        [
+          attribute.class(
+            "flex flex-col-reverse lg:flex-row justify-center items-center lg:items-start gap-6 pt-2",
           ),
-        ]),
-        component.profile_list_view(profile),
-      ])
+        ],
+        [
+          html.div([attribute.class("max-w-2xl w-full min-w-0")], [
+            component.post_list_view(
+              model.current_user,
+              list.map(profile.posts, fn(post) {
+                component.user_post_to_display_post(
+                  post,
+                  profile.username,
+                  profile.id,
+                )
+              }),
+              model.post_action,
+            )
+              |> element.map(PostActionMessage),
+            component.pagination_view(
+              profile.pagination,
+              model.loading,
+              UserClickedPage,
+            ),
+          ]),
+          component.profile_list_view(profile),
+        ],
+      )
     option.None -> element.none()
   }
 }

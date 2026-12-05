@@ -47,8 +47,14 @@ pub fn unfollow_user(username: String) {
 pub fn view(model: Model) {
   case model.profile {
     Some(profile) ->
-      html.div([attribute.class("flex justify-center gap-6 pt-4 px-4")], [
-        html.div([attribute.class("max-w-2xl w-full")], [
+      html.div(
+        [
+          attribute.class(
+            "flex flex-col-reverse lg:flex-row justify-center items-center lg:items-start gap-6 pt-2",
+          ),
+        ],
+        [
+          html.div([attribute.class("max-w-2xl w-full min-w-0")], [
           component.post_list_view(
             case model.current_user {
               Some(user) -> Some(user)
@@ -80,38 +86,63 @@ fn profile_list_view(
   profile: shared.UserProfile,
   current_user: option.Option(shared.AuthUser),
 ) {
-  html.div([attribute.class("ml-16")], [
-    html.p([attribute.class("font-bold mt-2")], [
-      html.text(profile.username),
-    ]),
-    html.p([attribute.class("mt-2 mb-4")], [
-      html.text(
-        shared.format_day(timestamp.from_unix_seconds(profile.created_at)),
+  html.div(
+    [
+      attribute.class(
+        "w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 "
+        <> "bg-dripple-surface border border-dripple-border rounded-xl p-4 "
+        <> "lg:bg-transparent lg:border-0 lg:p-0",
       ),
-    ]),
-    case current_user {
-      Some(user) -> {
-        case list.contains(profile.followees, user.id) {
-          True ->
-            html.button(
+    ],
+    [
+      html.div(
+        [attribute.class("flex items-start justify-between gap-4 lg:block")],
+        [
+          html.div([attribute.class("min-w-0")], [
+            html.p([attribute.class("font-bold break-words")], [
+              html.text(profile.username),
+            ]),
+            html.p(
               [
-                event.on_click(UserClickedUnfollow(profile.username)),
-                style.dripple_button(),
+                attribute.class(
+                  "mt-1 lg:mt-2 text-sm text-dripple-muted",
+                ),
               ],
-              [html.text("Unfollow")],
-            )
-          False ->
-            html.button(
               [
-                event.on_click(UserClickedFollow(profile.username)),
-                style.dripple_button(),
+                html.text(
+                  shared.format_day(timestamp.from_unix_seconds(
+                    profile.created_at,
+                  )),
+                ),
               ],
-              [html.text("Follow")],
-            )
-        }
-      }
-      option.None -> element.none()
-    },
-    // html.text(profile.bio)
-  ])
+            ),
+          ]),
+          case current_user {
+            Some(user) ->
+              html.div([attribute.class("shrink-0 lg:mt-3")], [
+                case list.contains(profile.followees, user.id) {
+                  True ->
+                    html.button(
+                      [
+                        event.on_click(UserClickedUnfollow(profile.username)),
+                        style.dripple_button(),
+                      ],
+                      [html.text("Unfollow")],
+                    )
+                  False ->
+                    html.button(
+                      [
+                        event.on_click(UserClickedFollow(profile.username)),
+                        style.dripple_button(),
+                      ],
+                      [html.text("Follow")],
+                    )
+                },
+              ])
+            option.None -> element.none()
+          },
+        ],
+      ),
+    ],
+  )
 }

@@ -1,5 +1,4 @@
 import client/component
-import client/route
 import client/style
 import gleam/dynamic/decode
 import gleam/list
@@ -35,8 +34,7 @@ pub fn fetch_followed_users() {
 
 pub fn view(model: Model) {
   html.div([attribute.class("flex justify-center")], [
-    component.action_list(route.Following, 0),
-    html.div([attribute.class("max-w-2xl w-full mt-4 space-y-6")], [
+    html.div([attribute.class("max-w-2xl w-full min-w-0 mt-2 space-y-6")], [
       component.inline_user_search(model.search)
         |> element.map(SearchMessage),
       html.div([], [
@@ -59,7 +57,6 @@ pub fn view(model: Model) {
         },
       ]),
     ]),
-    html.div([], []),
   ])
 }
 
@@ -69,7 +66,7 @@ pub fn user_list_view(usernames: List(String)) {
       html.div(
         [
           attribute.class(
-            "flex w-full justify-between items-center bg-dripple-surface "
+            "flex w-full justify-between items-center gap-3 bg-dripple-surface "
             <> "border border-dripple-border rounded-xl px-4 py-3 mb-3",
           ),
         ],
@@ -77,7 +74,7 @@ pub fn user_list_view(usernames: List(String)) {
           html.a(
             [
               attribute.class(
-                "text-xl font-medium hover:text-dripple-link transition-colors",
+                "text-lg sm:text-xl font-medium hover:text-dripple-link transition-colors truncate min-w-0",
               ),
               attribute.href("/users/" <> username),
             ],
@@ -87,6 +84,7 @@ pub fn user_list_view(usernames: List(String)) {
             [
               event.on_click(UserClickedUnfollowButton(username)),
               style.dripple_button(),
+              attribute.class("shrink-0 mt-0"),
             ],
             [html.text("Unfollow")],
           ),

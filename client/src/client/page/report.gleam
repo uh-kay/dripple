@@ -76,99 +76,184 @@ pub fn view(model: Model) {
         False -> element.none()
         True -> {
           echo model.reports
-          html.table(
+          html.div(
             [
               attribute.class(
-                "mx-auto mt-8 bg-dripple-surface border border-dripple-border rounded-xl overflow-hidden border-collapse",
+                "w-full max-w-5xl mx-auto mt-4 overflow-x-auto rounded-xl border border-dripple-border bg-dripple-surface",
               ),
             ],
-            list.append(
-              [
-                html.tr([attribute.class("bg-dripple-base/40 text-dripple-link")], [
-                  html.th([attribute.class("border border-dripple-border p-3 text-left")], [
-                    html.text("Reporter"),
-                  ]),
-                  html.th([attribute.class("border border-dripple-border p-3 text-left")], [
-                    html.text("Reportee"),
-                  ]),
-                  html.th([attribute.class("border border-dripple-border p-3 text-left")], [
-                    html.text("Reason"),
-                  ]),
-                  html.th([attribute.class("border border-dripple-border p-3 text-left")], [
-                    html.text("Status"),
-                  ]),
-                  html.th([attribute.class("border border-dripple-border p-3 text-left")], [
-                    html.text("Created At"),
-                  ]),
-                  html.th([attribute.class("border border-dripple-border p-3 text-left")], [
-                    html.text("Action"),
-                  ]),
-                ]),
-              ],
-              list.map(model.reports, fn(report) {
-                html.tr([attribute.class("hover:bg-dripple-surface-hover transition-colors")], [
-                  html.td([attribute.class("border border-dripple-border p-3")], [
-                    html.text(report.reporter),
-                  ]),
-                  html.td([attribute.class("border border-dripple-border p-3")], [
-                    html.text(report.reportee),
-                  ]),
-                  html.td([attribute.class("border border-dripple-border p-3")], [
-                    html.text(report.reason),
-                  ]),
-                  html.td([attribute.class("border border-dripple-border p-3")], [
-                    html.text(report.status),
-                  ]),
-                  html.td([attribute.class("border border-dripple-border p-3 text-dripple-muted")], [
-                    html.text({
-                      let ts = timestamp.from_unix_seconds(report.created_at)
-                      let #(date, _) =
-                        timestamp.to_calendar(ts, calendar.local_offset())
-                      int.to_string(date.day)
-                      <> " "
-                      <> calendar.month_to_string(date.month)
-                      <> ", "
-                      <> int.to_string(date.year)
-                    }),
-                  ]),
-                  html.td([attribute.class("border border-dripple-border p-3 flex gap-3")], [
-                    html.button(
+            [
+              html.table(
+                [attribute.class("w-full border-collapse text-sm")],
+                list.append(
+                  [
+                    html.tr(
+                      [attribute.class("bg-dripple-base/40 text-dripple-link")],
                       [
-                        event.on_click(UserClickedMuteButton(report.reporter)),
+                        html.th(
+                          [
+                            attribute.class(
+                              "border-b border-r border-dripple-border p-3 text-left whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text("Reporter")],
+                        ),
+                        html.th(
+                          [
+                            attribute.class(
+                              "border-b border-r border-dripple-border p-3 text-left whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text("Reportee")],
+                        ),
+                        html.th(
+                          [
+                            attribute.class(
+                              "border-b border-r border-dripple-border p-3 text-left whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text("Reason")],
+                        ),
+                        html.th(
+                          [
+                            attribute.class(
+                              "border-b border-r border-dripple-border p-3 text-left whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text("Status")],
+                        ),
+                        html.th(
+                          [
+                            attribute.class(
+                              "border-b border-r border-dripple-border p-3 text-left whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text("Created At")],
+                        ),
+                        html.th(
+                          [
+                            attribute.class(
+                              "border-b border-dripple-border p-3 text-left whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text("Action")],
+                        ),
+                      ],
+                    ),
+                  ],
+                  list.map(model.reports, fn(report) {
+                    html.tr(
+                      [
                         attribute.class(
-                          "text-dripple-link hover:underline hover:cursor-pointer",
+                          "hover:bg-dripple-surface-hover transition-colors",
                         ),
                       ],
                       [
-                        html.text("Mute"),
-                      ],
-                    ),
-                    html.button(
-                      [
-                        event.on_click(UserClickedBanButton(report.reportee)),
-                        attribute.class(
-                          "text-dripple-warning hover:underline hover:cursor-pointer",
+                        html.td(
+                          [
+                            attribute.class(
+                              "border-t border-r border-dripple-border p-3 whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text(report.reporter)],
+                        ),
+                        html.td(
+                          [
+                            attribute.class(
+                              "border-t border-r border-dripple-border p-3 whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text(report.reportee)],
+                        ),
+                        html.td(
+                          [
+                            attribute.class(
+                              "border-t border-r border-dripple-border p-3",
+                            ),
+                          ],
+                          [html.text(report.reason)],
+                        ),
+                        html.td(
+                          [
+                            attribute.class(
+                              "border-t border-r border-dripple-border p-3 whitespace-nowrap",
+                            ),
+                          ],
+                          [html.text(report.status)],
+                        ),
+                        html.td(
+                          [
+                            attribute.class(
+                              "border-t border-r border-dripple-border p-3 text-dripple-muted whitespace-nowrap",
+                            ),
+                          ],
+                          [
+                            html.text({
+                              let ts =
+                                timestamp.from_unix_seconds(report.created_at)
+                              let #(date, _) =
+                                timestamp.to_calendar(
+                                  ts,
+                                  calendar.local_offset(),
+                                )
+                              int.to_string(date.day)
+                              <> " "
+                              <> calendar.month_to_string(date.month)
+                              <> ", "
+                              <> int.to_string(date.year)
+                            }),
+                          ],
+                        ),
+                        html.td(
+                          [
+                            attribute.class(
+                              "border-t border-dripple-border p-3 whitespace-nowrap",
+                            ),
+                          ],
+                          [
+                            html.div([attribute.class("flex items-center gap-3")], [
+                              html.button(
+                                [
+                                  event.on_click(UserClickedMuteButton(
+                                    report.reporter,
+                                  )),
+                                  attribute.class(
+                                    "text-dripple-link hover:underline hover:cursor-pointer",
+                                  ),
+                                ],
+                                [html.text("Mute")],
+                              ),
+                              html.button(
+                                [
+                                  event.on_click(UserClickedBanButton(
+                                    report.reportee,
+                                  )),
+                                  attribute.class(
+                                    "text-dripple-warning hover:underline hover:cursor-pointer",
+                                  ),
+                                ],
+                                [html.text("Ban")],
+                              ),
+                              html.button(
+                                [
+                                  event.on_click(UserClickedDismissButton(
+                                    report.id,
+                                  )),
+                                  attribute.class(
+                                    "text-dripple-muted hover:text-dripple-text hover:underline hover:cursor-pointer",
+                                  ),
+                                ],
+                                [html.text("Dismiss")],
+                              ),
+                            ]),
+                          ],
                         ),
                       ],
-                      [
-                        html.text("Ban"),
-                      ],
-                    ),
-                    html.button(
-                      [
-                        event.on_click(UserClickedDismissButton(report.id)),
-                        attribute.class(
-                          "text-dripple-muted hover:text-dripple-text hover:underline hover:cursor-pointer",
-                        ),
-                      ],
-                      [
-                        html.text("Dismiss"),
-                      ],
-                    ),
-                  ]),
-                ])
-              }),
-            ),
+                    )
+                  }),
+                ),
+              ),
+            ],
           )
         }
       }
