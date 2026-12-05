@@ -3,12 +3,9 @@ import client/style
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/http/response.{type Response}
-import gleam/javascript/promise.{type Promise}
-import gleam/json
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import lustre/attribute
-import lustre/effect.{type Effect}
 import lustre/element
 import lustre/element/html
 import lustre/event
@@ -67,19 +64,6 @@ pub fn revoke_object_url(url: String) -> Nil
 @external(javascript, "../../client.ffi.mjs", "clear_file_input")
 pub fn clear_file_input(id: String) -> Nil
 
-@external(javascript, "../../client.ffi.mjs", "submit_post_with_image")
-fn submit_post_with_image(
-  title: String,
-  body: String,
-  file: JsFile,
-) -> Promise(Result(Nil, String))
-
-@external(javascript, "../../client.ffi.mjs", "submit_post_without_image")
-fn submit_post_without_image(
-  title: String,
-  body: String,
-) -> Promise(Result(Nil, String))
-
 pub fn init() -> Model {
   FormPage(
     title_input: "",
@@ -105,48 +89,6 @@ pub fn is_supported_image_file(name: String, mime_type: String) -> Bool {
       || string.ends_with(lowered_name, ".webp")
     _ -> False
   }
-}
-
-pub fn repost(post: component.DisplayPost) -> Effect(Message) {
-  let url = "/v1/posts"
-  let body =
-    json.object([
-      #("title", json.nullable(post.title, json.string)),
-      #("body", json.string(post.body)),
-      #("image_url", json.nullable(post.image_url, json.string)),
-    ])
-
-  rsvp.post(url, body, rsvp.expect_ok_response(ServerSavedRepost))
-}
-
-pub fn save_post(
-  title: String,
-  body: String,
-  image: Option(SelectedImage),
-) -> Effect(Message) {
-  effect.from(fn(dispatch) {
-    let req = case image {
-      Some(img) -> submit_post_with_image(title, body, img.file)
-      None -> submit_post_without_image(title, body)
-    }
-
-    req
-    |> promise.map(ServerSavedPost)
-    |> promise.tap(dispatch)
-
-    Nil
-  })
-}
-
-pub fn fetch_preview(link: String) -> Effect(Message) {
-  let url = "/v1/link-preview"
-  let body = json.object([#("url", json.string(string.trim(link)))])
-  let decoder = {
-    use preview <- decode.field("preview", shared.link_preview_decoder())
-    decode.success(preview)
-  }
-
-  rsvp.post(url, body, rsvp.expect_json(decoder, ServerReturnedPreview))
 }
 
 pub fn view(model: Model) {

@@ -3,7 +3,6 @@ import formal/form.{type Form}
 import glaze/basecoat/input
 import glaze/basecoat/label
 import gleam/http/response.{type Response}
-import gleam/json
 import lustre/attribute
 import lustre/element/html
 import lustre/event
@@ -31,18 +30,6 @@ pub fn register_form() {
 
     form.success(RegisterForm(username, email, password))
   })
-}
-
-pub fn register(form: RegisterForm) {
-  let url = "/v1/register"
-  let handler = rsvp.expect_ok_response(ServerCreatedUser)
-  let body =
-    json.object([
-      #("username", json.string(form.username)),
-      #("email", json.string(form.email)),
-      #("password", json.string(form.password)),
-    ])
-  rsvp.post(url, body, handler)
 }
 
 pub fn view(model: Model) {

@@ -1,6 +1,5 @@
 import client/component
 import client/style
-import gleam/dynamic/decode
 import gleam/list
 import lustre/attribute
 import lustre/element
@@ -16,20 +15,6 @@ pub type Message {
 
 pub type Model {
   Model(usernames: List(String), search: component.UserSearchModel)
-}
-
-pub fn fetch_followed_users() {
-  let url = "/v1/follows"
-  let decoder = {
-    use followed_users <- decode.field(
-      "followed_users",
-      decode.list(decode.string),
-    )
-    decode.success(followed_users)
-  }
-  let handler = rsvp.expect_json(decoder, ServerReturnedFollowedUsers)
-
-  rsvp.get(url, handler)
 }
 
 pub fn view(model: Model) {

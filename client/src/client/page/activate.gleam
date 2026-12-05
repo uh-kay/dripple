@@ -1,6 +1,5 @@
 import client/style
 import gleam/http/response
-import gleam/json
 import gleam/option
 import lustre/attribute
 import lustre/element
@@ -15,13 +14,6 @@ pub type Message {
 
 pub type Model {
   Model(token: option.Option(String))
-}
-
-pub fn activate_user(token: String) {
-  let url = "/v1/activate?token=" <> token
-  let handler = rsvp.expect_ok_response(ServerActivatedUser)
-
-  rsvp.post(url, json.null(), handler)
 }
 
 pub fn view(model: Model) {

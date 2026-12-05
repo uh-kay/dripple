@@ -1,3 +1,4 @@
+import client/api
 import client/component
 import client/page/activate
 import client/page/bookmarks
@@ -14,7 +15,6 @@ import client/page/user
 import client/page_model
 import client/route
 import client/theme
-import gleam/dynamic/decode
 import gleam/http/response
 import gleam/int
 import gleam/javascript/promise
@@ -244,8 +244,8 @@ fn init(_) -> #(Model, Effect(Message)) {
     | route.Home
     | route.Following
     | route.Report
-    | route.Messages(_) -> get_auth_user()
-    _ -> get_optional_auth_user()
+    | route.Messages(_) -> api.get_auth_user(ServerReturnedAuthUser)
+    _ -> api.get_optional_auth_user(ServerReturnedOptionalAuthUser)
   }
   let token = case initial_route {
     route.Activate(token) -> token
@@ -530,7 +530,7 @@ fn handle_delete_post(model: Model, id: String) {
               deleting_posts: list.prepend(model.deleting_posts, id),
             ),
           ),
-          delete_post(id),
+          api.delete_post(id, ServerDeletedPost(id, _)),
         )
       }
     Public(_) -> #(model, effect.none())
@@ -561,7 +561,10 @@ fn handle_bookmark_toggle(
                   pending_bookmarks: next_pending,
                 ),
               ),
-              unbookmark_post(post_id),
+              api.unbookmark_post(
+                post_id,
+                ServerUnbookmarkedPost(post_id:, res: _),
+              ),
             )
             False -> #(
               LoggedIn(
@@ -574,7 +577,7 @@ fn handle_bookmark_toggle(
                   pending_bookmarks: next_pending,
                 ),
               ),
-              bookmark_post(post_id),
+              api.bookmark_post(post_id, ServerBookmarkedPost(post_id:, res: _)),
             )
           }
         }
@@ -648,9 +651,10 @@ fn clear_pending_search_user(
 
 fn refresh_after_follow_change(logged_in: LoggedInModel) -> Effect(Message) {
   case logged_in.shared_state.current_route {
-    route.Home -> fetch_posts(1)
+    route.Home -> api.fetch_posts(1, ServerReturnedPostList)
     route.Following ->
-      follow.fetch_followed_users() |> effect.map(FollowingMessage)
+      api.fetch_followed_users(follow.ServerReturnedFollowedUsers)
+      |> effect.map(FollowingMessage)
     _ -> effect.none()
   }
 }
@@ -745,7 +749,10 @@ fn handle_user_search_message(
                   )
                 }),
               ),
-              follow_user_from_search(username),
+              api.follow_user(
+                username,
+                ServerFollowedFromSearch(username:, res: _),
+              ),
             )
           }
         component.UserClickedSearchUnfollow(username) ->
@@ -763,7 +770,10 @@ fn handle_user_search_message(
                   )
                 }),
               ),
-              unfollow_user_from_search(username),
+              api.unfollow_user(
+                username,
+                ServerUnfollowedFromSearch(username:, res: _),
+              ),
             )
           }
       }
@@ -800,7 +810,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             )
             Public(_) -> #(set_route(model, route.CreatePost), effect.none())
           }
-        component.UserClickedLogout -> #(model, logout())
+        component.UserClickedLogout -> #(
+          model,
+          api.logout(ServerLoggedOutUser),
+        )
         component.SearchMessage(search_msg) ->
           handle_user_search_message(model, NavbarSearch, search_msg)
       }
@@ -824,7 +837,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   pending_repost: Some(int.to_string(post.id)),
                 ),
               ),
-              create_post.repost(post) |> effect.map(CreatePostMessage),
+              api.repost(
+                post.title,
+                post.body,
+                post.image_url,
+                create_post.ServerSavedRepost,
+              )
+                |> effect.map(CreatePostMessage),
             )
             Public(_) -> #(model, effect.none())
           }
@@ -866,7 +885,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     ),
                   ),
                 ),
-                fetch_posts(next_page),
+                api.fetch_posts(next_page, ServerReturnedPostList),
               )
             }
             Public(_) -> #(model, effect.none())
@@ -882,9 +901,15 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                 LoggedIn(_) -> {
                   #(model, effect.none())
                 }
-                Public(_) -> {
-                  #(model, login.do_login(login) |> effect.map(LoginMessage))
-                }
+                Public(_) -> #(
+                  model,
+                  api.login(
+                    login.email,
+                    login.password,
+                    login.ServerReturnedLoginInfo,
+                  )
+                    |> effect.map(LoginMessage),
+                )
               }
             }
             Error(form) ->
@@ -920,9 +945,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                       |> set_route(route.Home)
                       |> set_loading_posts(True),
                     effect.batch([
-                      fetch_posts(1),
-                      fetch_bookmarked_post_ids(),
-                      fetch_conversations(),
+                      api.fetch_posts(1, ServerReturnedPostList),
+                      api.fetch_bookmarked_post_ids(
+                        ServerReturnedBookmarkedPostIds,
+                      ),
+                      api.fetch_conversations(ServerReturnedConversations),
                     ]),
                   )
                 }
@@ -939,7 +966,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                         current_route: route.Login,
                         page_model: page_model.Login(login.Model(
                           form: login.login_form(),
-                          error: Some(rsvp_error_to_string(err)),
+                          error: Some(api.error_to_string(err)),
                         )),
                       ),
                     ),
@@ -956,7 +983,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
           case result {
             Ok(form) -> #(
               model,
-              register.register(form) |> effect.map(RegisterMessage),
+              api.register(
+                form.username,
+                form.email,
+                form.password,
+                register.ServerCreatedUser,
+              )
+                |> effect.map(RegisterMessage),
             )
             Error(form) ->
               case model {
@@ -1107,7 +1140,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   preview_state: create_post.Loading,
                   previewed_url: Some(url),
                 ),
-                create_post.fetch_preview(url)
+                api.fetch_link_preview(url, create_post.ServerReturnedPreview)
                   |> effect.map(CreatePostMessage),
               )
               _ -> #(page, effect.none())
@@ -1140,10 +1173,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
               )
               False, True -> #(
                 create_post.FormPage(..page, submitting: True, form_error: None),
-                create_post.save_post(
+                api.save_post(
                   page.title_input,
                   page.body_input,
-                  page.selected_image,
+                  option.map(page.selected_image, fn(img) { img.file }),
+                  create_post.ServerSavedPost,
                 )
                   |> effect.map(CreatePostMessage),
               )
@@ -1175,7 +1209,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                         ),
                       ),
                     ),
-                    fetch_posts(1),
+                    api.fetch_posts(1, ServerReturnedPostList),
                   )
                 }
                 Public(_) -> #(model, effect.none())
@@ -1201,7 +1235,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   pending_repost: Some(int.to_string(post.id)),
                 ),
               ),
-              create_post.repost(post) |> effect.map(CreatePostMessage),
+              api.repost(
+                post.title,
+                post.body,
+                post.image_url,
+                create_post.ServerSavedRepost,
+              )
+                |> effect.map(CreatePostMessage),
             )
             Public(_) -> #(model, effect.none())
           }
@@ -1242,7 +1282,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
       case res {
         Ok(_) -> #(empty_state(), effect.none())
         Error(err) -> #(
-          set_error(model, rsvp_error_to_string(err)),
+          set_error(model, api.error_to_string(err)),
           effect.none(),
         )
       }
@@ -1258,12 +1298,15 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     |> set_route(route.Profile)
                     |> set_loading_posts(True),
                   effect.batch([
-                    profile.fetch_auth_user_profile(
+                    api.fetch_auth_user_profile(
                       model.shared_state.current_page,
+                      profile.ServerReturnedAuthUserProfile,
                     )
                       |> effect.map(ProfileMessage),
-                    fetch_bookmarked_post_ids(),
-                    fetch_conversations(),
+                    api.fetch_bookmarked_post_ids(
+                      ServerReturnedBookmarkedPostIds,
+                    ),
+                    api.fetch_conversations(ServerReturnedConversations),
                   ]),
                 )
                 route.Bookmarks -> #(
@@ -1271,26 +1314,33 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     |> set_route(route.Bookmarks)
                     |> set_loading_posts(True),
                   effect.batch([
-                    fetch_bookmarks(model.shared_state.current_page),
-                    fetch_bookmarked_post_ids(),
-                    fetch_reported_users(),
-                    fetch_conversations(),
+                    api.fetch_bookmarks(
+                      model.shared_state.current_page,
+                      ServerReturnedBookmarks,
+                    ),
+                    api.fetch_bookmarked_post_ids(
+                      ServerReturnedBookmarkedPostIds,
+                    ),
+                    api.fetch_reported_users(ServerReturnedReportedUsers),
+                    api.fetch_conversations(ServerReturnedConversations),
                   ]),
                 )
                 route.Following -> #(
                   set_user(model, user) |> set_route(route.Following),
                   effect.batch([
-                    follow.fetch_followed_users()
+                    api.fetch_followed_users(follow.ServerReturnedFollowedUsers)
                       |> effect.map(FollowingMessage),
-                    fetch_conversations(),
+                    api.fetch_conversations(ServerReturnedConversations),
                   ]),
                 )
                 route.Report -> #(
                   set_user(model, user) |> set_route(route.Report),
                   effect.batch([
-                    report.fetch_pending_reports()
+                    api.fetch_pending_reports(
+                      report.ServerReturnedPendingReports,
+                    )
                       |> effect.map(ReportPageMessage),
-                    fetch_conversations(),
+                    api.fetch_conversations(ServerReturnedConversations),
                   ]),
                 )
                 route.Messages(maybe_conv_id) -> {
@@ -1308,11 +1358,22 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   }
                   let effects = case maybe_conv_id {
                     Some(conv_id) -> [
-                      fetch_conversations(),
-                      fetch_conversation_messages(conv_id),
-                      mark_conversation_read_http(conv_id),
+                      api.fetch_conversations(ServerReturnedConversations),
+                      api.fetch_conversation_messages(
+                        conv_id,
+                        ServerReturnedConversationMessages(
+                          conversation_id: conv_id,
+                          res: _,
+                        ),
+                      ),
+                      api.mark_conversation_read(
+                        conv_id,
+                        ServerMarkedConversationRead,
+                      ),
                     ]
-                    None -> [fetch_conversations()]
+                    None -> [
+                      api.fetch_conversations(ServerReturnedConversations),
+                    ]
                   }
                   #(next_model, effect.batch(effects))
                 }
@@ -1321,13 +1382,21 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     |> set_route(route.Home)
                     |> set_loading_posts(True),
                   effect.batch([
-                    fetch_posts(model.shared_state.current_page),
-                    fetch_bookmarked_post_ids(),
-                    fetch_reported_users(),
-                    fetch_conversations(),
+                    api.fetch_posts(
+                      model.shared_state.current_page,
+                      ServerReturnedPostList,
+                    ),
+                    api.fetch_bookmarked_post_ids(
+                      ServerReturnedBookmarkedPostIds,
+                    ),
+                    api.fetch_reported_users(ServerReturnedReportedUsers),
+                    api.fetch_conversations(ServerReturnedConversations),
                   ]),
                 )
-                _ -> #(set_user(model, user), fetch_conversations())
+                _ -> #(
+                  set_user(model, user),
+                  api.fetch_conversations(ServerReturnedConversations),
+                )
               }
           }
         Error(err) ->
@@ -1338,7 +1407,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             )
             _ -> #(
               set_route(model, route.Login)
-                |> set_error(rsvp_error_to_string(err)),
+                |> set_error(api.error_to_string(err)),
               effect.none(),
             )
           }
@@ -1432,7 +1501,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   followed_users: list.prepend(model.followed_users, username),
                 ),
               ),
-              user.follow_user(username) |> effect.map(UserProfileMessage),
+              api.follow_user(username, user.ServerCreatedFollower)
+                |> effect.map(UserProfileMessage),
             )
             Public(_) -> #(model, effect.none())
           }
@@ -1451,7 +1521,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
           }
         user.UserClickedUnfollow(username) -> #(
           model,
-          user.unfollow_user(username) |> effect.map(UserProfileMessage),
+          api.unfollow_user(username, user.ServerDeletedFollower)
+            |> effect.map(UserProfileMessage),
         )
         user.UserClickedPage(page) -> {
           let next_page = int.max(page, 1)
@@ -1472,7 +1543,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                         ),
                       ),
                     ),
-                    fetch_profile(username, next_page),
+                    api.fetch_profile(
+                      username,
+                      next_page,
+                      ServerReturnedUserProfile,
+                    ),
                   )
                 }
                 _ -> #(model, effect.none())
@@ -1493,7 +1568,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                         ),
                       ),
                     ),
-                    fetch_profile(username, next_page),
+                    api.fetch_profile(
+                      username,
+                      next_page,
+                      ServerReturnedUserProfile,
+                    ),
                   )
                 }
                 _ -> #(model, effect.none())
@@ -1525,7 +1604,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                       pending_repost: Some(int.to_string(post.id)),
                     ),
                   ),
-                  create_post.repost(post) |> effect.map(CreatePostMessage),
+                  api.repost(
+                post.title,
+                post.body,
+                post.image_url,
+                create_post.ServerSavedRepost,
+              )
+                |> effect.map(CreatePostMessage),
                 )
                 Public(_) -> #(model, effect.none())
               }
@@ -1556,7 +1641,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
       case msg {
         activate.UserClickedActivateButton(token:) -> #(
           model,
-          activate.activate_user(token) |> effect.map(ActivateMessage),
+          api.activate_user(token, activate.ServerActivatedUser)
+            |> effect.map(ActivateMessage),
         )
         activate.ServerActivatedUser(res) ->
           case res {
@@ -1613,7 +1699,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   }),
                 ),
               ),
-              user.unfollow_user(username) |> effect.map(UserProfileMessage),
+              api.unfollow_user(username, user.ServerDeletedFollower)
+            |> effect.map(UserProfileMessage),
             )
             Public(_) -> #(model, effect.none())
           }
@@ -1731,7 +1818,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                           bio_error: None,
                         ),
                       ),
-                      profile.update_bio(trimmed)
+                      api.update_bio(trimmed, profile.ServerUpdatedBio)
                         |> effect.map(ProfileMessage),
                     )
                   }
@@ -1771,7 +1858,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     LoggedInModel(
                       ..logged_in,
                       saving_bio: False,
-                      bio_error: Some(rsvp_error_to_string(err)),
+                      bio_error: Some(api.error_to_string(err)),
                     ),
                   ),
                   effect.none(),
@@ -1796,7 +1883,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     ),
                   ),
                 ),
-                profile.fetch_auth_user_profile(next_page)
+                api.fetch_auth_user_profile(
+                  next_page,
+                  profile.ServerReturnedAuthUserProfile,
+                )
                   |> effect.map(ProfileMessage),
               )
             }
@@ -1831,7 +1921,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   pending_repost: Some(int.to_string(post.id)),
                 ),
               ),
-              create_post.repost(post) |> effect.map(CreatePostMessage),
+              api.repost(
+                post.title,
+                post.body,
+                post.image_url,
+                create_post.ServerSavedRepost,
+              )
+                |> effect.map(CreatePostMessage),
             )
             Public(_) -> #(model, effect.none())
           }
@@ -1875,7 +1971,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     ),
                   ),
                 ),
-                fetch_bookmarks(next_page),
+                api.fetch_bookmarks(next_page, ServerReturnedBookmarks),
               )
             }
             Public(_) -> #(model, effect.none())
@@ -1891,20 +1987,29 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                 route.User(username) -> #(
                   set_user(model, user) |> set_loading_posts(True),
                   effect.batch([
-                    fetch_profile(username, model.shared_state.current_page),
-                    fetch_bookmarked_post_ids(),
-                    fetch_reported_users(),
-                    fetch_conversations(),
+                    api.fetch_profile(
+                      username,
+                      model.shared_state.current_page,
+                      ServerReturnedUserProfile,
+                    ),
+                    api.fetch_bookmarked_post_ids(
+                      ServerReturnedBookmarkedPostIds,
+                    ),
+                    api.fetch_reported_users(ServerReturnedReportedUsers),
+                    api.fetch_conversations(ServerReturnedConversations),
                   ]),
                 )
-                _ -> #(set_user(model, user), fetch_conversations())
+                _ -> #(
+                  set_user(model, user),
+                  api.fetch_conversations(ServerReturnedConversations),
+                )
               }
           }
         Error(err) ->
           case model {
             LoggedIn(model) -> #(
               LoggedIn(LoggedInModel(..model, current_user: None))
-                |> set_error(rsvp_error_to_string(err)),
+                |> set_error(api.error_to_string(err)),
               effect.none(),
             )
             Public(_) -> #(model, effect.none())
@@ -1996,7 +2101,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
               case model {
                 LoggedIn(model) -> #(
                   LoggedIn(LoggedInModel(..model, show_report_modal: False)),
-                  report_user(report.reportee, report.reason),
+                  api.report_user(
+                    report.reportee,
+                    report.reason,
+                    ServerCreatedReport,
+                  ),
                 )
                 Public(_) -> #(model, effect.none())
               }
@@ -2023,7 +2132,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
         Error(err) ->
           case model {
             LoggedIn(_) -> #(
-              set_error(model, rsvp_error_to_string(err)),
+              set_error(model, api.error_to_string(err)),
               effect.none(),
             )
             Public(_) -> #(model, effect.none())
@@ -2040,7 +2149,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             Public(_) -> #(model, effect.none())
           }
         Error(err) -> #(
-          set_error(model, rsvp_error_to_string(err)),
+          set_error(model, api.error_to_string(err)),
           effect.none(),
         )
       }
@@ -2055,7 +2164,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             Public(_) -> #(model, effect.none())
           }
         Error(err) -> #(
-          set_error(model, rsvp_error_to_string(err)),
+          set_error(model, api.error_to_string(err)),
           effect.none(),
         )
       }
@@ -2113,7 +2222,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   ),
                 ),
               )
-                |> set_error(rsvp_error_to_string(err)),
+                |> set_error(api.error_to_string(err)),
               effect.none(),
             )
           }
@@ -2158,7 +2267,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                             ),
                           ),
                         ),
-                        fetch_bookmarks(target_page),
+                        api.fetch_bookmarks(
+                          target_page,
+                          ServerReturnedBookmarks,
+                        ),
                       )
                     }
                     _, _ -> #(
@@ -2196,7 +2308,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     bookmarked_post_ids: restored_ids,
                   ),
                 )
-                  |> set_error(rsvp_error_to_string(err)),
+                  |> set_error(api.error_to_string(err)),
                 effect.none(),
               )
             }
@@ -2219,7 +2331,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
               }
             }
             Error(err) -> #(
-              set_error(model, rsvp_error_to_string(err)),
+              set_error(model, api.error_to_string(err)),
               effect.none(),
             )
           }
@@ -2234,7 +2346,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   }),
                 ),
               ),
-              report.mute_user(username) |> effect.map(ReportPageMessage),
+              api.mute_user(username, report.ServerMutedUser)
+                |> effect.map(ReportPageMessage),
             )
             Public(_) -> #(model, effect.none())
           }
@@ -2250,7 +2363,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   }),
                 ),
               ),
-              report.ban_user(username) |> effect.map(ReportPageMessage),
+              api.ban_user(username, report.ServerBannedUser)
+                |> effect.map(ReportPageMessage),
             )
             Public(_) -> #(model, effect.none())
           }
@@ -2259,7 +2373,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
           case model {
             LoggedIn(_) -> #(
               model,
-              report.dismiss_report(report_id) |> effect.map(ReportPageMessage),
+              api.dismiss_report(report_id, report.ServerDismissedReport)
+                |> effect.map(ReportPageMessage),
             )
             Public(_) -> #(model, effect.none())
           }
@@ -2268,10 +2383,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
           case res {
             Ok(_) -> #(
               model,
-              report.fetch_pending_reports() |> effect.map(ReportPageMessage),
+              api.fetch_pending_reports(report.ServerReturnedPendingReports)
+                |> effect.map(ReportPageMessage),
             )
             Error(err) -> #(
-              set_error(model, rsvp_error_to_string(err)),
+              set_error(model, api.error_to_string(err)),
               effect.none(),
             )
           }
@@ -2279,10 +2395,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
           case res {
             Ok(_) -> #(
               model,
-              report.fetch_pending_reports() |> effect.map(ReportPageMessage),
+              api.fetch_pending_reports(report.ServerReturnedPendingReports)
+                |> effect.map(ReportPageMessage),
             )
             Error(err) -> #(
-              set_error(model, rsvp_error_to_string(err)),
+              set_error(model, api.error_to_string(err)),
               effect.none(),
             )
           }
@@ -2290,10 +2407,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
           case res {
             Ok(_) -> #(
               model,
-              report.fetch_pending_reports() |> effect.map(ReportPageMessage),
+              api.fetch_pending_reports(report.ServerReturnedPendingReports)
+                |> effect.map(ReportPageMessage),
             )
             Error(err) -> #(
-              set_error(model, rsvp_error_to_string(err)),
+              set_error(model, api.error_to_string(err)),
               effect.none(),
             )
           }
@@ -2332,7 +2450,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     False -> logged_in.home_pagination.page
                   }
                   update_page_query(target_page)
-                  #(set_loading_posts(model, True), fetch_posts(target_page))
+                  #(
+                    set_loading_posts(model, True),
+                    api.fetch_posts(target_page, ServerReturnedPostList),
+                  )
                 }
                 route.Profile -> {
                   let target_page = case logged_in.shared_state.profile {
@@ -2346,7 +2467,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   update_page_query(target_page)
                   #(
                     set_loading_posts(model, True),
-                    profile.fetch_auth_user_profile(target_page)
+                    api.fetch_auth_user_profile(
+                      target_page,
+                      profile.ServerReturnedAuthUserProfile,
+                    )
                       |> effect.map(ProfileMessage),
                   )
                 }
@@ -2362,7 +2486,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   update_page_query(target_page)
                   #(
                     set_loading_posts(model, True),
-                    fetch_profile(username, target_page),
+                    api.fetch_profile(
+                      username,
+                      target_page,
+                      ServerReturnedUserProfile,
+                    ),
                   )
                 }
                 route.Bookmarks -> {
@@ -2374,14 +2502,17 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     False -> logged_in.bookmarks_pagination.page
                   }
                   update_page_query(target_page)
-                  #(set_loading_posts(model, True), fetch_bookmarks(target_page))
+                  #(
+                    set_loading_posts(model, True),
+                    api.fetch_bookmarks(target_page, ServerReturnedBookmarks),
+                  )
                 }
                 _ -> #(model, effect.none())
               }
             Public(_) -> #(model, effect.none())
           }
         Error(err) -> #(
-          set_error(model, rsvp_error_to_string(err)),
+          set_error(model, api.error_to_string(err)),
           effect.none(),
         )
       }
@@ -2391,7 +2522,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
         LoggedIn(logged_in) -> {
           let current = get_search_model(logged_in, target)
           case current.request_id == request_id {
-            True -> #(LoggedIn(logged_in), search_users(target, request_id, query))
+            True -> #(
+              LoggedIn(logged_in),
+              api.search_users(
+                query,
+                ServerReturnedUserSearch(target:, request_id:, res: _),
+              ),
+            )
             False -> #(LoggedIn(logged_in), effect.none())
           }
         }
@@ -2579,7 +2716,11 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
               let read_effect = case logged_in.ws_connected {
                 True ->
                   send_ws_event(shared.MarkConversationRead(conversation_id:))
-                False -> mark_conversation_read_http(conversation_id)
+                False ->
+                  api.mark_conversation_read(
+                    conversation_id,
+                    ServerMarkedConversationRead,
+                  )
               }
               #(
                 LoggedIn(
@@ -2593,7 +2734,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   ),
                 ),
                 effect.batch([
-                  fetch_conversation_messages(conversation_id),
+                  api.fetch_conversation_messages(
+                    conversation_id,
+                    ServerReturnedConversationMessages(
+                      conversation_id:,
+                      res: _,
+                    ),
+                  ),
                   read_effect,
                 ]),
               )
@@ -2649,7 +2796,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
       case model {
         LoggedIn(logged_in) -> #(
           LoggedIn(LoggedInModel(..logged_in, ws_connected: True)),
-          fetch_conversations(),
+          api.fetch_conversations(ServerReturnedConversations),
         )
         Public(_) -> #(model, effect.none())
       }
@@ -2689,8 +2836,17 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
               {
                 None, Some(conv_id), route.Messages(_) ->
                   effect.batch([
-                    fetch_conversation_messages(conv_id),
-                    mark_conversation_read_http(conv_id),
+                    api.fetch_conversation_messages(
+                      conv_id,
+                      ServerReturnedConversationMessages(
+                        conversation_id: conv_id,
+                        res: _,
+                      ),
+                    ),
+                    api.mark_conversation_read(
+                      conv_id,
+                      ServerMarkedConversationRead,
+                    ),
                   ])
                 _, _, _ -> effect.none()
               }
@@ -2743,7 +2899,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     LoggedInModel(
                       ..logged_in,
                       loading_messages: False,
-                      dm_error: Some(rsvp_error_to_string(err)),
+                      dm_error: Some(api.error_to_string(err)),
                     ),
                   ),
                   effect.none(),
@@ -3194,54 +3350,6 @@ fn copy_link(dispatch: fn(Message) -> Nil, link: String) -> Nil {
   Nil
 }
 
-fn get_optional_auth_user() -> Effect(Message) {
-  let url = "/v1/session"
-  let decoder = {
-    use user <- decode.field("user", shared.auth_user_decoder())
-    decode.success(user)
-  }
-  let handler = rsvp.expect_json(decoder, ServerReturnedOptionalAuthUser)
-
-  rsvp.get(url, handler)
-}
-
-fn get_auth_user() -> Effect(Message) {
-  let url = "/v1/me"
-  let decoder = {
-    use user <- decode.field("user", shared.auth_user_decoder())
-    decode.success(user)
-  }
-  let handler = rsvp.expect_json(decoder, ServerReturnedAuthUser)
-
-  rsvp.get(url, handler)
-}
-
-fn fetch_posts(page: Int) -> Effect(Message) {
-  let url =
-    "/v1/posts?page="
-    <> int.to_string(page)
-    <> "&limit="
-    <> int.to_string(shared.default_page_size)
-  let handler =
-    rsvp.expect_json(shared.paginated_posts_decoder(), ServerReturnedPostList)
-
-  rsvp.get(url, handler)
-}
-
-fn fetch_profile(username: String, page: Int) -> Effect(Message) {
-  let url =
-    "/v1/users/"
-    <> username
-    <> "?page="
-    <> int.to_string(page)
-    <> "&limit="
-    <> int.to_string(shared.default_page_size)
-  let handler =
-    rsvp.expect_json(shared.user_profile_decoder(), ServerReturnedUserProfile)
-
-  rsvp.get(url, handler)
-}
-
 @external(javascript, "./client.ffi.mjs", "update_page_query")
 fn update_page_query(page: Int) -> Nil
 
@@ -3271,159 +3379,4 @@ fn schedule_search_debounce(
       dispatch(UserSearchDebounceElapsed(target:, request_id:, query:))
     })
   })
-}
-
-fn search_users(
-  target: SearchTarget,
-  request_id: Int,
-  query: String,
-) -> Effect(Message) {
-  let url = "/v1/users?q=" <> uri.percent_encode(query) <> "&limit=10"
-  let handler =
-    rsvp.expect_json(
-      shared.user_search_results_decoder(),
-      ServerReturnedUserSearch(target:, request_id:, res: _),
-    )
-
-  rsvp.get(url, handler)
-}
-
-fn follow_user_from_search(username: String) -> Effect(Message) {
-  let url = "/v1/users/" <> uri.percent_encode(username) <> "/followers"
-  let handler =
-    rsvp.expect_ok_response(ServerFollowedFromSearch(username:, res: _))
-
-  rsvp.post(url, json.null(), handler)
-}
-
-fn unfollow_user_from_search(username: String) -> Effect(Message) {
-  let url = "/v1/users/" <> uri.percent_encode(username) <> "/followers"
-  let handler =
-    rsvp.expect_ok_response(ServerUnfollowedFromSearch(username:, res: _))
-
-  rsvp.delete(url, json.null(), handler)
-}
-
-fn report_user(reportee: String, reason: String) {
-  let url = "/v1/reports"
-  let body =
-    json.object([
-      #("reportee", json.string(reportee)),
-      #("reason", json.string(reason)),
-    ])
-  let handler = rsvp.expect_ok_response(ServerCreatedReport)
-
-  rsvp.post(url, body, handler)
-}
-
-fn fetch_reported_users() {
-  let url = "/v1/me/reports"
-  let decoder = {
-    use reported_users <- decode.field(
-      "reported_users",
-      decode.list(decode.string),
-    )
-    decode.success(reported_users)
-  }
-  let handler = rsvp.expect_json(decoder, ServerReturnedReportedUsers)
-
-  rsvp.get(url, handler)
-}
-
-fn delete_post(id: String) {
-  let url = "/v1/posts/" <> id
-  let handler = rsvp.expect_ok_response(ServerDeletedPost(id, _))
-
-  rsvp.delete(url, json.null(), handler)
-}
-
-fn fetch_bookmarks(page: Int) -> Effect(Message) {
-  let url =
-    "/v1/bookmarks?page="
-    <> int.to_string(page)
-    <> "&limit="
-    <> int.to_string(shared.default_page_size)
-  let handler =
-    rsvp.expect_json(
-      shared.paginated_bookmarks_decoder(),
-      ServerReturnedBookmarks,
-    )
-
-  rsvp.get(url, handler)
-}
-
-fn fetch_bookmarked_post_ids() -> Effect(Message) {
-  let url = "/v1/me/bookmarks/ids"
-  let handler =
-    rsvp.expect_json(
-      shared.bookmarked_post_ids_decoder(),
-      ServerReturnedBookmarkedPostIds,
-    )
-
-  rsvp.get(url, handler)
-}
-
-fn bookmark_post(post_id: Int) -> Effect(Message) {
-  let url = "/v1/posts/" <> int.to_string(post_id) <> "/bookmark"
-  let handler = rsvp.expect_ok_response(ServerBookmarkedPost(post_id:, res: _))
-
-  rsvp.post(url, json.null(), handler)
-}
-
-fn unbookmark_post(post_id: Int) -> Effect(Message) {
-  let url = "/v1/posts/" <> int.to_string(post_id) <> "/bookmark"
-  let handler =
-    rsvp.expect_ok_response(ServerUnbookmarkedPost(post_id:, res: _))
-
-  rsvp.delete(url, json.null(), handler)
-}
-
-fn logout() -> Effect(Message) {
-  let url = "/v1/tokens"
-  let handler = rsvp.expect_ok_response(ServerLoggedOutUser)
-  let body = json.null()
-
-  rsvp.delete(url, body, handler)
-}
-
-fn fetch_conversations() -> Effect(Message) {
-  let url = "/v1/conversations"
-  let handler =
-    rsvp.expect_json(shared.conversations_decoder(), ServerReturnedConversations)
-  rsvp.get(url, handler)
-}
-
-fn fetch_conversation_messages(conversation_id: Int) -> Effect(Message) {
-  let url =
-    "/v1/conversations/"
-    <> int.to_string(conversation_id)
-    <> "/messages?page=1&limit=50"
-  let handler =
-    rsvp.expect_json(
-      shared.direct_messages_decoder(),
-      ServerReturnedConversationMessages(conversation_id:, res: _),
-    )
-  rsvp.get(url, handler)
-}
-
-fn mark_conversation_read_http(conversation_id: Int) -> Effect(Message) {
-  let url = "/v1/conversations/" <> int.to_string(conversation_id) <> "/read"
-  let handler = rsvp.expect_ok_response(ServerMarkedConversationRead)
-  rsvp.post(url, json.null(), handler)
-}
-
-fn rsvp_error_to_string(err: rsvp.Error(String)) {
-  case err {
-    rsvp.BadBody -> "bad body"
-    rsvp.BadUrl(url) -> "bad url: " <> url
-    rsvp.HttpError(res) -> {
-      case json.parse(res.body, shared.decode_error_response()) {
-        Ok(err) -> err
-        Error(_) -> "failed decoding error"
-      }
-    }
-    rsvp.JsonError(_) -> "json error"
-    rsvp.NetworkError -> "network error"
-    rsvp.UnhandledResponse(_) -> "unhandled response"
-  }
 }

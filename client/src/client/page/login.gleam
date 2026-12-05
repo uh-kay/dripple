@@ -1,9 +1,8 @@
+import client/api
 import client/component
 import client/style
 import formal/form
 import glaze/basecoat/button
-import gleam/dynamic/decode
-import gleam/json
 import gleam/option
 import lustre/attribute
 import lustre/element
@@ -22,7 +21,7 @@ pub type Model {
 
 pub type Message {
   UserSubmittedLoginForm(result: Result(LoginData, form.Form(LoginData)))
-  ServerReturnedLoginInfo(Result(Login, rsvp.Error(String)))
+  ServerReturnedLoginInfo(Result(api.Login, rsvp.Error(String)))
 }
 
 pub fn login_form() {
@@ -42,27 +41,6 @@ pub fn login_form() {
     )
     form.success(LoginData(email:, password:))
   })
-}
-
-pub type Login {
-  Login(token: String, user: shared.AuthUser)
-}
-
-fn login_decoder() -> decode.Decoder(Login) {
-  use token <- decode.field("token", decode.string)
-  use user <- decode.field("user", shared.auth_user_decoder())
-  decode.success(Login(token:, user:))
-}
-
-pub fn do_login(login_form: LoginData) {
-  let url = "/v1/tokens"
-  let handler = rsvp.expect_json(login_decoder(), ServerReturnedLoginInfo)
-  let body =
-    json.object([
-      #("email", json.string(login_form.email)),
-      #("password", json.string(login_form.password)),
-    ])
-  rsvp.post(url, body, handler)
 }
 
 pub fn view(model: Model) {

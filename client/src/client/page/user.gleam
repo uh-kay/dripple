@@ -1,7 +1,6 @@
 import client/component
 import client/style
 import gleam/http/response
-import gleam/json
 import gleam/list
 import gleam/option.{Some}
 import gleam/time/timestamp
@@ -28,20 +27,6 @@ pub type Model {
     post_action: component.PostActionModel,
     loading: Bool,
   )
-}
-
-pub fn follow_user(username: String) {
-  let url = "/v1/users/" <> username <> "/followers"
-  let handler = rsvp.expect_ok_response(ServerCreatedFollower)
-
-  rsvp.post(url, json.null(), handler)
-}
-
-pub fn unfollow_user(username: String) {
-  let url = "/v1/users/" <> username <> "/followers"
-  let handler = rsvp.expect_ok_response(ServerDeletedFollower)
-
-  rsvp.delete(url, json.null(), handler)
 }
 
 pub fn view(model: Model) {

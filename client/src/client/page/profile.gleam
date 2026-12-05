@@ -1,7 +1,6 @@
 import client/component
 import client/style
 import gleam/int
-import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
@@ -35,29 +34,6 @@ pub type Message {
   UserSubmittedBio
   ServerReturnedAuthUserProfile(Result(shared.UserProfile, rsvp.Error(String)))
   ServerUpdatedBio(Result(option.Option(String), rsvp.Error(String)))
-}
-
-pub fn fetch_auth_user_profile(page: Int) {
-  let url =
-    "/v1/me/posts?page="
-    <> int.to_string(page)
-    <> "&limit="
-    <> int.to_string(shared.default_page_size)
-  let handler =
-    rsvp.expect_json(
-      shared.user_profile_decoder(),
-      ServerReturnedAuthUserProfile,
-    )
-
-  rsvp.get(url, handler)
-}
-
-pub fn update_bio(bio: String) {
-  let url = "/v1/me/bio"
-  let body = json.object([#("bio", json.string(bio))])
-  let handler = rsvp.expect_json(shared.bio_decoder(), ServerUpdatedBio)
-
-  rsvp.patch(url, body, handler)
 }
 
 pub fn view(model: Model) {

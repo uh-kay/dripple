@@ -1,7 +1,5 @@
-import gleam/dynamic/decode
 import gleam/http/response
 import gleam/int
-import gleam/json
 import gleam/list
 import gleam/option
 import gleam/time/calendar
@@ -29,42 +27,6 @@ pub type Message {
   ServerBannedUser(Result(response.Response(String), rsvp.Error(String)))
   ServerMutedUser(Result(response.Response(String), rsvp.Error(String)))
   ServerDismissedReport(Result(response.Response(String), rsvp.Error(String)))
-}
-
-pub fn fetch_pending_reports() {
-  let url = "/v1/reports"
-  let decoder = {
-    use reports <- decode.field("reports", decode.list(shared.report_decoder()))
-    decode.success(reports)
-  }
-  let handler = rsvp.expect_json(decoder, ServerReturnedPendingReports)
-
-  rsvp.get(url, handler)
-}
-
-pub fn ban_user(reportee: String) {
-  let url = "/v1/bans"
-  let body = json.object([#("reportee", json.string(reportee))])
-  let handler = rsvp.expect_ok_response(ServerBannedUser)
-
-  rsvp.post(url, body, handler)
-}
-
-pub fn mute_user(reportee: String) {
-  let url = "/v1/mutes"
-  let body = json.object([#("reportee", json.string(reportee))])
-  let handler = rsvp.expect_ok_response(ServerMutedUser)
-
-  rsvp.post(url, body, handler)
-}
-
-pub fn dismiss_report(id: Int) {
-  let url = "/v1/reports"
-  let body =
-    json.object([#("id", json.int(id)), #("status", json.string("dismissed"))])
-  let handler = rsvp.expect_ok_response(ServerDismissedReport)
-
-  rsvp.patch(url, body, handler)
 }
 
 pub fn view(model: Model) {
