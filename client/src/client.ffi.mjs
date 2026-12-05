@@ -95,3 +95,41 @@ export function scroll_to_top() {
 export function delay(ms, callback) {
   setTimeout(callback, ms);
 }
+
+const THEME_STORAGE_KEY = "dripple_theme";
+
+function set_document_theme(theme) {
+  try {
+    if (theme === "classic") {
+      document.documentElement.setAttribute("data-theme", "classic");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+  } catch (_) {
+    // ignore in non-browser environments
+  }
+}
+
+export function load_theme() {
+  let theme = "default";
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "classic") {
+      theme = "classic";
+    }
+  } catch (_) {
+    // ignore storage errors
+  }
+  set_document_theme(theme);
+  return theme;
+}
+
+export function apply_theme(theme) {
+  const normalized = theme === "classic" ? "classic" : "default";
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
+  } catch (_) {
+    // ignore storage errors
+  }
+  set_document_theme(normalized);
+}

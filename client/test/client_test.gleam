@@ -1,5 +1,6 @@
 import client/component.{Ellipsis, PageNumber}
 import client/page/create_post
+import client/theme
 import gleeunit
 
 pub fn main() -> Nil {
@@ -45,4 +46,14 @@ pub fn page_numbers_ellipses_test() {
     ]
   assert component.page_numbers(10, 10)
     == [PageNumber(1), Ellipsis, PageNumber(9), PageNumber(10)]
+}
+
+pub fn theme_roundtrip_test() {
+  assert theme.to_string(theme.Default) == "default"
+  assert theme.to_string(theme.Classic) == "classic"
+  assert theme.from_string("default") == theme.Default
+  assert theme.from_string("classic") == theme.Classic
+  assert theme.from_string("unknown") == theme.Default
+  assert theme.from_string("") == theme.Default
+  assert theme.all() == [theme.Default, theme.Classic]
 }

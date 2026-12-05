@@ -3457,6 +3457,15 @@ function none() {
 function id(value) {
   return attribute2("id", value);
 }
+function style(property3, value) {
+  if (property3 === "") {
+    return class$("");
+  } else if (value === "") {
+    return class$("");
+  } else {
+    return attribute2("style", property3 + ":" + value + ";");
+  }
+}
 function title(text) {
   return attribute2("title", text);
 }
@@ -3876,6 +3885,9 @@ function main(attrs, children) {
 }
 function nav(attrs, children) {
   return element2("nav", attrs, children);
+}
+function section(attrs, children) {
+  return element2("section", attrs, children);
 }
 function div(attrs, children) {
   return element2("div", attrs, children);
@@ -8832,10 +8844,11 @@ class LinkPreview extends CustomType {
   }
 }
 class UserProfile extends CustomType {
-  constructor(username, id2, followees, created_at, posts, pagination) {
+  constructor(username, id2, bio, followees, created_at, posts, pagination) {
     super();
     this.username = username;
     this.id = id2;
+    this.bio = bio;
     this.followees = followees;
     this.created_at = created_at;
     this.posts = posts;
@@ -9003,6 +9016,7 @@ var email_max_length = 255;
 var post_title_max_length = 200;
 var post_body_max_length = 5000;
 var dm_body_max_length = 2000;
+var bio_max_length = 300;
 var post_image_max_bytes = 31457280;
 var admin_level = 2;
 var report_reason = /* @__PURE__ */ prepend("Spam", prepend("Child Safety", List$Empty$const));
@@ -9109,6 +9123,11 @@ function user_search_results_decoder() {
     return success(users);
   });
 }
+function bio_decoder() {
+  return field("bio", optional(string3), (bio) => {
+    return success(bio);
+  });
+}
 function user_post_decoder() {
   return field("id", int2, (id2) => {
     return field("created_at", int2, (created_at) => {
@@ -9129,11 +9148,13 @@ function user_post_decoder() {
 function user_profile_decoder() {
   return field("username", string3, (username) => {
     return field("id", int2, (id2) => {
-      return field("followees", list2(int2), (followees) => {
-        return field("created_at", int2, (created_at) => {
-          return field("posts", list2(user_post_decoder()), (posts) => {
-            return field("pagination", pagination_decoder(), (pagination) => {
-              return success(new UserProfile(username, id2, followees, created_at, posts, pagination));
+      return field("bio", optional(string3), (bio) => {
+        return field("followees", list2(int2), (followees) => {
+          return field("created_at", int2, (created_at) => {
+            return field("posts", list2(user_post_decoder()), (posts) => {
+              return field("pagination", pagination_decoder(), (pagination) => {
+                return success(new UserProfile(username, id2, bio, followees, created_at, posts, pagination));
+              });
             });
           });
         });
@@ -9521,6 +9542,34 @@ function scroll_to_top() {
 function delay2(ms, callback) {
   setTimeout(callback, ms);
 }
+var THEME_STORAGE_KEY = "dripple_theme";
+function set_document_theme(theme) {
+  try {
+    if (theme === "classic") {
+      document.documentElement.setAttribute("data-theme", "classic");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+  } catch (_) {}
+}
+function load_theme() {
+  let theme = "default";
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "classic") {
+      theme = "classic";
+    }
+  } catch (_) {}
+  set_document_theme(theme);
+  return theme;
+}
+function apply_theme(theme) {
+  const normalized = theme === "classic" ? "classic" : "default";
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
+  } catch (_) {}
+  set_document_theme(normalized);
+}
 // build/dev/javascript/formal/formal/form.mjs
 class Form extends CustomType {
   constructor(translator, values3, errors, run2) {
@@ -9900,6 +9949,9 @@ function bookmark(attrs) {
 function bookmark_filled(attrs) {
   return svg2(append2(prepend(class$("lucide lucide-bookmark-icon lucide-bookmark"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "currentColor"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "20"), prepend(attribute2("width", "20"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), attrs), prepend(path(prepend(attribute2("d", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"), List$Empty$const)), List$Empty$const));
 }
+function settings() {
+  return svg2(prepend(class$("lucide lucide-settings-icon lucide-settings"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "24"), prepend(attribute2("width", "24"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), prepend(path(prepend(attribute2("d", "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"), List$Empty$const)), prepend(circle(prepend(attribute2("cx", "12"), prepend(attribute2("cy", "12"), prepend(attribute2("r", "3"), List$Empty$const)))), List$Empty$const)));
+}
 
 // build/dev/javascript/client/client/route.mjs
 class Home extends CustomType {
@@ -9950,6 +10002,9 @@ class Messages extends CustomType {
     this.conversation_id = conversation_id;
   }
 }
+class Settings extends CustomType {
+}
+var Route$Settings$const = new Settings;
 function get_route() {
   let _block;
   let $ = (() => {
@@ -10016,6 +10071,8 @@ function get_route() {
         return Route$Report$const;
       } else if ($4 === "messages") {
         return new Messages(Option$None$const);
+      } else if ($4 === "settings") {
+        return Route$Settings$const;
       } else {
         return Route$NotFound$const;
       }
@@ -10400,7 +10457,7 @@ function navbar(current_user, search_model) {
         }
       })(), prepend(a(prepend(prevent_default(on_click(NavbarMessage$UserClickedLogout$const)), prepend(href("/logout"), prepend(class$("hover:text-dripple-accent transition-colors"), List$Empty$const))), prepend(text3("Logout"), List$Empty$const)), List$Empty$const)));
     } else {
-      return prepend(a(prepend(prevent_default(on_click(NavbarMessage$UserClickedRegister$const)), prepend(href("/register"), prepend(class$("hover:text-dripple-accent transition-colors"), List$Empty$const))), prepend(text3("Register"), List$Empty$const)), prepend(a(prepend(prevent_default(on_click(NavbarMessage$UserClickedLogin$const)), prepend(href("/login"), prepend(class$("hover:text-dripple-accent transition-colors"), List$Empty$const))), prepend(text3("Login"), List$Empty$const)), List$Empty$const));
+      return prepend(a(prepend(href("/settings"), prepend(class$("hover:text-dripple-accent transition-colors"), List$Empty$const)), prepend(text3("Settings"), List$Empty$const)), prepend(a(prepend(prevent_default(on_click(NavbarMessage$UserClickedRegister$const)), prepend(href("/register"), prepend(class$("hover:text-dripple-accent transition-colors"), List$Empty$const))), prepend(text3("Register"), List$Empty$const)), prepend(a(prepend(prevent_default(on_click(NavbarMessage$UserClickedLogin$const)), prepend(href("/login"), prepend(class$("hover:text-dripple-accent transition-colors"), List$Empty$const))), prepend(text3("Login"), List$Empty$const)), List$Empty$const)));
     }
   })()), List$Empty$const))));
 }
@@ -10441,10 +10498,7 @@ function action_list(current_route, unread_dm_count) {
     } else {
       return none3();
     }
-  })(), List$Empty$const)))), List$Empty$const)))));
-}
-function profile_list_view(profile) {
-  return div(prepend(class$("w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 " + "bg-dripple-surface border border-dripple-border rounded-xl p-4 " + "lg:bg-transparent lg:border-0 lg:p-0"), List$Empty$const), prepend(p(prepend(class$("font-bold break-words"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-1 lg:mt-2 text-sm text-dripple-muted"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), List$Empty$const)));
+  })(), List$Empty$const)))), prepend(a(prepend(class$(link_class(current_route instanceof Settings)), prepend(href("/settings"), List$Empty$const)), prepend(settings(), prepend(text3("Settings"), List$Empty$const))), List$Empty$const))))));
 }
 function post_action_buttons(user, post2, model) {
   let _block;
@@ -10772,12 +10826,12 @@ function group_post_by_date(posts) {
   return map2(_pipe$2, (group2) => {
     let first;
     if (group2 instanceof Empty) {
-      throw makeError("let_assert", FILEPATH, "client/component", 1076, "group_post_by_date", "Pattern match failed, no pattern matched the value.", {
+      throw makeError("let_assert", FILEPATH, "client/component", 1104, "group_post_by_date", "Pattern match failed, no pattern matched the value.", {
         value: group2,
-        start: 31554,
-        end: 31584,
-        pattern_start: 31565,
-        pattern_end: 31576
+        start: 32281,
+        end: 32311,
+        pattern_start: 32292,
+        pattern_end: 32303
       });
     } else {
       first = group2.head;
@@ -11738,12 +11792,16 @@ function view8(model) {
 
 // build/dev/javascript/client/client/page/profile.mjs
 class Model8 extends CustomType {
-  constructor(profile, post_action, current_user, loading) {
+  constructor(profile, post_action, current_user, loading, editing_bio, bio_draft, saving_bio, bio_error) {
     super();
     this.profile = profile;
     this.post_action = post_action;
     this.current_user = current_user;
     this.loading = loading;
+    this.editing_bio = editing_bio;
+    this.bio_draft = bio_draft;
+    this.saving_bio = saving_bio;
+    this.bio_error = bio_error;
   }
 }
 class PostActionMessage3 extends CustomType {
@@ -11758,7 +11816,28 @@ class UserClickedPage3 extends CustomType {
     this[0] = $0;
   }
 }
+class UserClickedEditBio extends CustomType {
+}
+var Message$UserClickedEditBio$const = new UserClickedEditBio;
+class UserTypedBio extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class UserClickedCancelEditBio extends CustomType {
+}
+var Message$UserClickedCancelEditBio$const = new UserClickedCancelEditBio;
+class UserSubmittedBio extends CustomType {
+}
+var Message$UserSubmittedBio$const = new UserSubmittedBio;
 class ServerReturnedAuthUserProfile extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class ServerUpdatedBio extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
@@ -11770,6 +11849,66 @@ function fetch_auth_user_profile(page) {
     return new ServerReturnedAuthUserProfile(var0);
   });
   return get4(url, handler);
+}
+function update_bio(bio) {
+  let url = "/v1/me/bio";
+  let body2 = object2(prepend(["bio", string4(bio)], List$Empty$const));
+  let handler = expect_json(bio_decoder(), (var0) => {
+    return new ServerUpdatedBio(var0);
+  });
+  return patch(url, body2, handler);
+}
+function profile_sidebar_view(profile, model) {
+  let draft_len = string_length(trim(model.bio_draft));
+  let over_limit = draft_len > bio_max_length;
+  return div(prepend(class$("w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 " + "bg-dripple-surface border border-dripple-border rounded-xl p-4 " + "lg:bg-transparent lg:border-0 lg:p-0"), List$Empty$const), prepend(p(prepend(class$("font-bold break-words"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-1 lg:mt-2 text-sm text-dripple-muted"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), prepend((() => {
+    let $ = model.editing_bio;
+    if ($) {
+      return form(prepend(on_submit((_) => {
+        return Message$UserSubmittedBio$const;
+      }), prepend(class$("mt-3"), List$Empty$const)), prepend(label(prepend(class$("block text-xs text-dripple-muted mb-1"), List$Empty$const), prepend(text3("Bio"), List$Empty$const)), prepend(textarea(prepend(class$(dripple_input() + " text-sm resize-y min-h-24"), prepend(name("bio"), prepend(rows(4), prepend(maxlength(bio_max_length), prepend(placeholder("Write a short bio..."), prepend(value(model.bio_draft), prepend(disabled(model.saving_bio), prepend(on_input((var0) => {
+        return new UserTypedBio(var0);
+      }), List$Empty$const)))))))), model.bio_draft), prepend(div(prepend(class$("mt-1 text-xs text-right " + (() => {
+        if (over_limit) {
+          return "text-dripple-warning";
+        } else {
+          return "text-dripple-muted";
+        }
+      })()), List$Empty$const), prepend(text3(to_string(draft_len) + " / " + to_string(bio_max_length)), List$Empty$const)), prepend((() => {
+        let $1 = model.bio_error;
+        if ($1 instanceof Some) {
+          let err = $1[0];
+          return p(prepend(class$("mt-1 text-xs text-dripple-warning"), List$Empty$const), prepend(text3(err), List$Empty$const));
+        } else {
+          return none3();
+        }
+      })(), prepend(div(prepend(class$("flex items-center gap-2 mt-2"), List$Empty$const), prepend(button(prepend(type_("submit"), prepend(disabled(model.saving_bio || over_limit), prepend(dripple_button(), List$Empty$const))), prepend(text3((() => {
+        let $1 = model.saving_bio;
+        if ($1) {
+          return "Saving...";
+        } else {
+          return "Save";
+        }
+      })()), List$Empty$const)), prepend(button(prepend(type_("button"), prepend(disabled(model.saving_bio), prepend(on_click(Message$UserClickedCancelEditBio$const), prepend(dripple_button_secondary(), List$Empty$const)))), prepend(text3("Cancel"), List$Empty$const)), List$Empty$const))), List$Empty$const))))));
+    } else {
+      return div(prepend(class$("mt-3"), List$Empty$const), prepend((() => {
+        let $1 = profile.bio;
+        if ($1 instanceof Some) {
+          let bio = $1[0];
+          return p(prepend(class$("text-sm text-dripple-text whitespace-pre-wrap break-words"), List$Empty$const), prepend(text3(bio), List$Empty$const));
+        } else {
+          return p(prepend(class$("text-sm text-dripple-muted italic"), List$Empty$const), prepend(text3("No bio yet."), List$Empty$const));
+        }
+      })(), prepend(button(prepend(type_("button"), prepend(on_click(Message$UserClickedEditBio$const), prepend(class$("mt-3 px-3 py-1.5 text-xs font-semibold rounded-md " + "bg-dripple-surface border border-dripple-border " + "text-dripple-text hover:border-dripple-accent " + "hover:bg-dripple-surface-hover transition-colors cursor-pointer"), List$Empty$const))), prepend(text3((() => {
+        let $1 = profile.bio;
+        if ($1 instanceof Some) {
+          return "Edit bio";
+        } else {
+          return "Add bio";
+        }
+      })()), List$Empty$const)), List$Empty$const)));
+    }
+  })(), List$Empty$const))));
 }
 function view9(model) {
   let $ = model.profile;
@@ -11784,7 +11923,7 @@ function view9(model) {
       });
     })(), prepend(pagination_view(profile.pagination, model.loading, (var0) => {
       return new UserClickedPage3(var0);
-    }), List$Empty$const))), prepend(profile_list_view(profile), List$Empty$const)));
+    }), List$Empty$const))), prepend(profile_sidebar_view(profile, model), List$Empty$const)));
   } else {
     return none3();
   }
@@ -12195,6 +12334,101 @@ class Echo$Inspector {
   }
 }
 
+// build/dev/javascript/client/client/theme.mjs
+class Default extends CustomType {
+}
+var Theme$Default$const = new Default;
+class Classic extends CustomType {
+}
+var Theme$Classic$const = new Classic;
+function all2() {
+  return prepend(Theme$Default$const, prepend(Theme$Classic$const, List$Empty$const));
+}
+function to_string6(theme) {
+  if (theme instanceof Default) {
+    return "default";
+  } else {
+    return "classic";
+  }
+}
+function from_string(value3) {
+  if (value3 === "classic") {
+    return Theme$Classic$const;
+  } else {
+    return Theme$Default$const;
+  }
+}
+function label3(theme) {
+  if (theme instanceof Default) {
+    return "Default";
+  } else {
+    return "Classic";
+  }
+}
+function description(theme) {
+  if (theme instanceof Default) {
+    return "Cool dark slate with emerald green accents.";
+  } else {
+    return "The original deep forest theme with warm coral and gold accents.";
+  }
+}
+
+// build/dev/javascript/client/client/page/settings.mjs
+class UserSelectedTheme extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class Model10 extends CustomType {
+  constructor(active_theme) {
+    super();
+    this.active_theme = active_theme;
+  }
+}
+function swatch_dot(hex, label4) {
+  return span(prepend(attribute2("title", label4 + " (" + hex + ")"), prepend(class$("h-3.5 w-3.5 rounded-full border border-white/15"), prepend(style("background-color", hex), List$Empty$const))), List$Empty$const);
+}
+function theme_swatches(option_theme) {
+  if (option_theme instanceof Default) {
+    return ["#131C21", "#1A242A", "#3ECF8E", "#86EFAC"];
+  } else {
+    return ["#111B15", "#192920", "#E87A5D", "#F2C14E"];
+  }
+}
+function theme_card(option_theme, is_active) {
+  let _block;
+  if (is_active) {
+    _block = "border-dripple-accent ring-1 ring-dripple-accent bg-dripple-base/60";
+  } else {
+    _block = "border-dripple-border bg-dripple-base/30 hover:border-dripple-accent/60 hover:bg-dripple-surface-hover/50";
+  }
+  let border_class = _block;
+  let $ = theme_swatches(option_theme);
+  let base_hex = $[0];
+  let secondary_hex = $[1];
+  let accent_hex = $[2];
+  let link_hex = $[3];
+  return button(prepend(type_("button"), prepend(attribute2("aria-pressed", (() => {
+    if (is_active) {
+      return "true";
+    } else {
+      return "false";
+    }
+  })()), prepend(on_click(new UserSelectedTheme(option_theme)), prepend(class$("text-left rounded-xl border-2 p-4 transition-all cursor-pointer flex flex-col gap-3 " + border_class), List$Empty$const)))), prepend(div(prepend(class$("w-full rounded-lg p-3 border flex flex-col gap-2"), prepend(style("background-color", base_hex), prepend(style("border-color", secondary_hex), List$Empty$const))), prepend(div(prepend(class$("rounded-md px-2.5 py-2 flex items-center justify-between"), prepend(style("background-color", secondary_hex), List$Empty$const)), prepend(span(prepend(class$("h-2.5 w-14 rounded-full"), prepend(style("background-color", accent_hex), List$Empty$const)), List$Empty$const), prepend(div(prepend(class$("flex items-center gap-1.5"), List$Empty$const), prepend(span(prepend(class$("h-2 w-2 rounded-full"), prepend(style("background-color", link_hex), List$Empty$const)), List$Empty$const), prepend(span(prepend(class$("h-2 w-6 rounded-full opacity-70"), prepend(style("background-color", link_hex), List$Empty$const)), List$Empty$const), List$Empty$const))), List$Empty$const))), prepend(div(prepend(class$("flex items-center gap-1.5 pt-0.5"), List$Empty$const), prepend(swatch_dot(base_hex, "Base"), prepend(swatch_dot(secondary_hex, "Secondary"), prepend(swatch_dot(accent_hex, "Accent"), prepend(swatch_dot(link_hex, "Highlight"), List$Empty$const))))), List$Empty$const))), prepend(div(prepend(class$("space-y-1"), List$Empty$const), prepend(div(prepend(class$("flex items-center justify-between gap-2"), List$Empty$const), prepend(span(prepend(class$("font-semibold text-dripple-text"), List$Empty$const), prepend(text3(label3(option_theme)), List$Empty$const)), prepend((() => {
+    if (is_active) {
+      return span(prepend(class$("px-2 py-0.5 rounded-full text-xs font-semibold bg-dripple-accent text-dripple-base"), List$Empty$const), prepend(text3("Active"), List$Empty$const));
+    } else {
+      return none3();
+    }
+  })(), List$Empty$const))), prepend(p(prepend(class$("text-xs text-dripple-muted leading-relaxed"), List$Empty$const), prepend(text3(description(option_theme)), List$Empty$const)), List$Empty$const))), List$Empty$const)));
+}
+function view12(model) {
+  return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0 mt-2 space-y-6"), List$Empty$const), prepend(div(List$Empty$const, prepend(h1(prepend(class$("text-2xl font-bold text-dripple-text"), List$Empty$const), prepend(text3("Settings"), List$Empty$const)), prepend(p(prepend(class$("mt-1 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Manage your preferences and customize how Dripple looks."), List$Empty$const)), List$Empty$const))), prepend(section(prepend(class$("bg-dripple-surface border border-dripple-border rounded-xl p-5 space-y-4"), List$Empty$const), prepend(div(List$Empty$const, prepend(h2(prepend(class$("text-xs font-semibold uppercase tracking-wider text-dripple-link"), List$Empty$const), prepend(text3("Appearance"), List$Empty$const)), prepend(p(prepend(class$("mt-1 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Choose a color theme. Your selection is saved automatically."), List$Empty$const)), List$Empty$const))), prepend(div(prepend(class$("grid grid-cols-1 sm:grid-cols-2 gap-4"), List$Empty$const), map2(all2(), (option_theme) => {
+    return theme_card(option_theme, isEqual(model.active_theme, option_theme));
+  })), List$Empty$const))), List$Empty$const))), List$Empty$const));
+}
+
 // build/dev/javascript/client/client/page/user.mjs
 class UserClickedFollow extends CustomType {
   constructor($0) {
@@ -12232,7 +12466,7 @@ class ServerDeletedFollower extends CustomType {
     this[0] = $0;
   }
 }
-class Model10 extends CustomType {
+class Model11 extends CustomType {
   constructor(profile, current_user, post_action, loading) {
     super();
     this.profile = profile;
@@ -12255,11 +12489,11 @@ function unfollow_user(username) {
   });
   return delete$2(url, null$(), handler);
 }
-function profile_list_view2(profile, current_user) {
-  return div(prepend(class$("w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 " + "bg-dripple-surface border border-dripple-border rounded-xl p-4 " + "flex items-center justify-between gap-4 " + "lg:block lg:bg-transparent lg:border-0 lg:p-0"), List$Empty$const), prepend(div(prepend(class$("min-w-0"), List$Empty$const), prepend(p(prepend(class$("font-bold break-words"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-1 lg:mt-2 lg:mb-4 text-sm text-dripple-muted"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), List$Empty$const))), prepend((() => {
+function profile_list_view(profile, current_user) {
+  return div(prepend(class$("w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 " + "bg-dripple-surface border border-dripple-border rounded-xl p-4 " + "lg:bg-transparent lg:border-0 lg:p-0"), List$Empty$const), prepend(div(prepend(class$("flex items-start justify-between gap-4 lg:block"), List$Empty$const), prepend(div(prepend(class$("min-w-0"), List$Empty$const), prepend(p(prepend(class$("font-bold break-words"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-1 lg:mt-2 text-sm text-dripple-muted"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), List$Empty$const))), prepend((() => {
     if (current_user instanceof Some) {
       let user = current_user[0];
-      return div(prepend(class$("shrink-0"), List$Empty$const), prepend((() => {
+      return div(prepend(class$("shrink-0 lg:mt-3"), List$Empty$const), prepend((() => {
         let $ = contains(profile.followees, user.id);
         if ($) {
           return button(prepend(on_click(new UserClickedUnfollow(profile.username)), prepend(dripple_button(), List$Empty$const)), prepend(text3("Unfollow"), List$Empty$const));
@@ -12270,9 +12504,17 @@ function profile_list_view2(profile, current_user) {
     } else {
       return none3();
     }
+  })(), List$Empty$const))), prepend((() => {
+    let $ = profile.bio;
+    if ($ instanceof Some) {
+      let bio = $[0];
+      return p(prepend(class$("mt-3 text-sm text-dripple-text whitespace-pre-wrap break-words"), List$Empty$const), prepend(text3(bio), List$Empty$const));
+    } else {
+      return none3();
+    }
   })(), List$Empty$const)));
 }
-function view12(model) {
+function view13(model) {
   let $ = model.profile;
   if ($ instanceof Some) {
     let profile = $[0];
@@ -12292,7 +12534,7 @@ function view12(model) {
       });
     })(), prepend(pagination_view(profile.pagination, model.loading, (var0) => {
       return new UserClickedPage4(var0);
-    }), List$Empty$const))), prepend(profile_list_view2(profile, model.current_user), List$Empty$const)));
+    }), List$Empty$const))), prepend(profile_list_view(profile, model.current_user), List$Empty$const)));
   } else {
     return none3();
   }
@@ -12368,6 +12610,9 @@ class Report3 extends CustomType {
 class Messages2 extends CustomType {
 }
 var PageModel$Messages$const = new Messages2;
+class Settings2 extends CustomType {
+}
+var PageModel$Settings$const = new Settings2;
 function init3(route) {
   if (route instanceof Home) {
     return new Home2(new Model5(Option$None$const, List$Empty$const, pagination_from_total(1, default_page_size, 0), false, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const)));
@@ -12382,19 +12627,21 @@ function init3(route) {
   } else if (route instanceof NotFound) {
     return PageModel$NotFound$const;
   } else if (route instanceof User) {
-    return new User2(new Model10(Option$None$const, Option$None$const, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), false));
+    return new User2(new Model11(Option$None$const, Option$None$const, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), false));
   } else if (route instanceof Activate) {
     return new Activate2(new Model2(Option$None$const));
   } else if (route instanceof Following) {
     return new Following2(new Model4(List$Empty$const, empty_user_search()));
   } else if (route instanceof Profile) {
-    return new Profile2(new Model8(Option$None$const, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), Option$None$const, false));
+    return new Profile2(new Model8(Option$None$const, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), Option$None$const, false, false, "", false, Option$None$const));
   } else if (route instanceof Bookmarks) {
     return new Bookmarks2(new Model3(Option$None$const, List$Empty$const, pagination_from_total(1, default_page_size, 0), false, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const)));
   } else if (route instanceof Report2) {
     return new Report3(new Model9(Option$None$const, List$Empty$const));
-  } else {
+  } else if (route instanceof Messages) {
     return PageModel$Messages$const;
+  } else {
+    return PageModel$Settings$const;
   }
 }
 
@@ -12414,7 +12661,7 @@ class Public extends CustomType {
   }
 }
 class SharedState extends CustomType {
-  constructor(profile, pending_share, shared_posts, current_route, current_page, loading_posts, page_model, error) {
+  constructor(profile, pending_share, shared_posts, current_route, current_page, loading_posts, page_model, error, theme) {
     super();
     this.profile = profile;
     this.pending_share = pending_share;
@@ -12424,10 +12671,11 @@ class SharedState extends CustomType {
     this.loading_posts = loading_posts;
     this.page_model = page_model;
     this.error = error;
+    this.theme = theme;
   }
 }
 class LoggedInModel extends CustomType {
-  constructor(shared_state, pending_repost, reposted_posts, followed_users, posts, home_pagination, current_user, show_report_modal, pending_report, reported_users, deleting_posts, bookmarked_post_ids, pending_bookmarks, bookmarks, bookmarks_pagination, reports, navbar_search, following_search, ws_connected, conversations, active_conversation_id, active_messages, loading_conversations, loading_messages, chat_draft, sending_chat, dm_error, dm_modal_post, dm_modal_draft, dm_modal_sending, dm_modal_error) {
+  constructor(shared_state, pending_repost, reposted_posts, followed_users, posts, home_pagination, current_user, show_report_modal, pending_report, reported_users, deleting_posts, bookmarked_post_ids, pending_bookmarks, bookmarks, bookmarks_pagination, reports, navbar_search, following_search, ws_connected, conversations, active_conversation_id, active_messages, loading_conversations, loading_messages, chat_draft, sending_chat, dm_error, dm_modal_post, dm_modal_draft, dm_modal_sending, dm_modal_error, editing_bio, bio_draft, saving_bio, bio_error) {
     super();
     this.shared_state = shared_state;
     this.pending_repost = pending_repost;
@@ -12460,6 +12708,10 @@ class LoggedInModel extends CustomType {
     this.dm_modal_draft = dm_modal_draft;
     this.dm_modal_sending = dm_modal_sending;
     this.dm_modal_error = dm_modal_error;
+    this.editing_bio = editing_bio;
+    this.bio_draft = bio_draft;
+    this.saving_bio = saving_bio;
+    this.bio_error = bio_error;
   }
 }
 class NavbarSearch extends CustomType {
@@ -12569,6 +12821,13 @@ class ReportPageMessage extends CustomType {
 }
 
 class MessagesPageMessage extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class SettingsMessage extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
@@ -12750,14 +13009,14 @@ class ServerUnfollowedFromSearch extends CustomType {
     this.res = res;
   }
 }
-function public_layout(_, view13, message2) {
+function public_layout(_, view14, message2) {
   return fragment2(prepend(div(prepend(class$("bg-dripple-base text-dripple-text"), prepend(class$("min-h-dvh p-4"), List$Empty$const)), prepend((() => {
     let _pipe = navbar(Option$None$const, Option$None$const);
     return map10(_pipe, (var0) => {
       return new NavbarMessage(var0);
     });
   })(), prepend((() => {
-    let _pipe = view13;
+    let _pipe = view14;
     return map10(_pipe, message2);
   })(), List$Empty$const))), List$Empty$const));
 }
@@ -12796,7 +13055,7 @@ function view_public(model) {
   } else if ($ instanceof NotFound) {
     return none3();
   } else if ($ instanceof User) {
-    return public_layout(model, view12(new Model10(model.shared_state.profile, Option$None$const, new PostActionModel(List$Empty$const, model.shared_state.shared_posts, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), model.shared_state.loading_posts)), (var0) => {
+    return public_layout(model, view13(new Model11(model.shared_state.profile, Option$None$const, new PostActionModel(List$Empty$const, model.shared_state.shared_posts, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), model.shared_state.loading_posts)), (var0) => {
       return new UserProfileMessage(var0);
     });
   } else if ($ instanceof Activate) {
@@ -12811,8 +13070,12 @@ function view_public(model) {
     return none3();
   } else if ($ instanceof Report2) {
     return none3();
-  } else {
+  } else if ($ instanceof Messages) {
     return none3();
+  } else {
+    return public_layout(model, view12(new Model10(model.shared_state.theme)), (var0) => {
+      return new SettingsMessage(var0);
+    });
   }
 }
 function total_unread_dms(conversations) {
@@ -12820,7 +13083,7 @@ function total_unread_dms(conversations) {
     return acc + conv.unread_count;
   });
 }
-function layout(model, view13, message2) {
+function layout(model, view14, message2) {
   return fragment2(prepend(div(prepend(class$("bg-dripple-base text-dripple-text"), prepend(class$("min-h-dvh p-4"), List$Empty$const)), prepend((() => {
     let _pipe = navbar(model.current_user, new Some(model.navbar_search));
     return map10(_pipe, (var0) => {
@@ -12834,7 +13097,7 @@ function layout(model, view13, message2) {
       return none3();
     }
   })(), prepend(main(prepend(class$("flex-1 min-w-0"), List$Empty$const), prepend((() => {
-    let _pipe = view13;
+    let _pipe = view14;
     return map10(_pipe, message2);
   })(), List$Empty$const)), List$Empty$const))), prepend((() => {
     let $ = model.show_report_modal;
@@ -12892,7 +13155,7 @@ function view_logged_in(model) {
   } else if ($ instanceof NotFound) {
     return none3();
   } else if ($ instanceof User) {
-    return layout(model, view12(new Model10(model.shared_state.profile, model.current_user, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts, model.bookmarked_post_ids, model.pending_bookmarks), model.shared_state.loading_posts)), (var0) => {
+    return layout(model, view13(new Model11(model.shared_state.profile, model.current_user, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts, model.bookmarked_post_ids, model.pending_bookmarks), model.shared_state.loading_posts)), (var0) => {
       return new UserProfileMessage(var0);
     });
   } else if ($ instanceof Activate) {
@@ -12902,7 +13165,7 @@ function view_logged_in(model) {
       return new FollowingMessage(var0);
     });
   } else if ($ instanceof Profile) {
-    return layout(model, view9(new Model8(model.shared_state.profile, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts, model.bookmarked_post_ids, model.pending_bookmarks), model.current_user, model.shared_state.loading_posts)), (var0) => {
+    return layout(model, view9(new Model8(model.shared_state.profile, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts, model.bookmarked_post_ids, model.pending_bookmarks), model.current_user, model.shared_state.loading_posts, model.editing_bio, model.bio_draft, model.saving_bio, model.bio_error)), (var0) => {
       return new ProfileMessage(var0);
     });
   } else if ($ instanceof Bookmarks) {
@@ -12913,13 +13176,17 @@ function view_logged_in(model) {
     return layout(model, view11(new Model9(model.current_user, model.reports)), (var0) => {
       return new ReportPageMessage(var0);
     });
-  } else {
+  } else if ($ instanceof Messages) {
     return layout(model, view8(new Model7(model.current_user, model.conversations, model.active_conversation_id, model.active_messages, model.loading_conversations, model.loading_messages, model.chat_draft, model.sending_chat, model.dm_error, model.ws_connected)), (var0) => {
       return new MessagesPageMessage(var0);
     });
+  } else {
+    return layout(model, view12(new Model10(model.shared_state.theme)), (var0) => {
+      return new SettingsMessage(var0);
+    });
   }
 }
-function view13(model) {
+function view14(model) {
   if (model instanceof LoggedIn) {
     let model$1 = model[0];
     return view_logged_in(model$1);
@@ -13139,7 +13406,7 @@ function handle_ws_server_text(logged_in, raw) {
       }
       let read_effect = _block$6;
       return [
-        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, logged_in.active_conversation_id, next_messages, logged_in.loading_conversations, logged_in.loading_messages, chat_draft, sending_chat, logged_in.dm_error, dm_modal_post, dm_modal_draft, dm_modal_sending, dm_modal_error)),
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, logged_in.active_conversation_id, next_messages, logged_in.loading_conversations, logged_in.loading_messages, chat_draft, sending_chat, logged_in.dm_error, dm_modal_post, dm_modal_draft, dm_modal_sending, dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
         read_effect
       ];
     } else if ($1 instanceof ConversationRead) {
@@ -13185,7 +13452,7 @@ function handle_ws_server_text(logged_in, raw) {
       }
       let next_messages = _block$2;
       return [
-        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, logged_in.active_conversation_id, next_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, logged_in.active_conversation_id, next_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
         none2()
       ];
     } else if ($1 instanceof WsError) {
@@ -13198,7 +13465,7 @@ function handle_ws_server_text(logged_in, raw) {
           } else {
             return logged_in.dm_modal_error;
           }
-        })())),
+        })(), logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
         none2()
       ];
     } else {
@@ -13220,13 +13487,13 @@ function set_error(model, error) {
     let model$1 = model[0];
     return new LoggedIn(new LoggedInModel((() => {
       let _record = model$1.shared_state;
-      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, new Some(error));
-    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error));
+      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, new Some(error), _record.theme);
+    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error));
   } else {
     let model$1 = model[0];
     return new Public(new PublicModel((() => {
       let _record = model$1.shared_state;
-      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, new Some(error));
+      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, new Some(error), _record.theme);
     })(), model$1.token));
   }
 }
@@ -13236,7 +13503,7 @@ function clear_pending_search_user(search3, username) {
   }), search3.request_id);
 }
 function map_both_searches(logged_in, updater) {
-  return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, updater(logged_in.navbar_search), updater(logged_in.following_search), logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error);
+  return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, updater(logged_in.navbar_search), updater(logged_in.following_search), logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error);
 }
 function fetch_posts(page) {
   let url = "/v1/posts?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
@@ -13272,9 +13539,9 @@ function update_search_follow_state(search3, username, is_following) {
 }
 function set_search_model(logged_in, target3, search3) {
   if (target3 instanceof NavbarSearch) {
-    return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, search3, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error);
+    return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, search3, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error);
   } else {
-    return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, search3, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error);
+    return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, search3, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error);
   }
 }
 function get_search_model(logged_in, target3) {
@@ -13303,13 +13570,13 @@ function set_loading_posts(model, loading) {
     let model$1 = model[0];
     return new LoggedIn(new LoggedInModel((() => {
       let _record = model$1.shared_state;
-      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, loading, _record.page_model, _record.error);
-    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error));
+      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, loading, _record.page_model, _record.error, _record.theme);
+    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error));
   } else {
     let model$1 = model[0];
     return new Public(new PublicModel((() => {
       let _record = model$1.shared_state;
-      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, loading, _record.page_model, _record.error);
+      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, loading, _record.page_model, _record.error, _record.theme);
     })(), model$1.token));
   }
 }
@@ -13342,8 +13609,8 @@ function handle_share_button(model, post_id, text4) {
     return [
       new LoggedIn(new LoggedInModel((() => {
         let _record = model$1.shared_state;
-        return new SharedState(_record.profile, new Some(post_id), _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
-      })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+        return new SharedState(_record.profile, new Some(post_id), _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
+      })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
       from2((_capture) => {
         return copy_link(_capture, text4);
       })
@@ -13353,7 +13620,7 @@ function handle_share_button(model, post_id, text4) {
     return [
       new Public(new PublicModel((() => {
         let _record = model$1.shared_state;
-        return new SharedState(_record.profile, new Some(post_id), _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
+        return new SharedState(_record.profile, new Some(post_id), _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
       })(), model$1.token)),
       from2((_capture) => {
         return copy_link(_capture, text4);
@@ -13370,7 +13637,7 @@ function set_user(model, user) {
     } else {
       return Option$None$const;
     }
-  })(), List$Empty$const, false, false, "", false, Option$None$const, Option$None$const, "", false, Option$None$const));
+  })(), List$Empty$const, false, false, "", false, Option$None$const, Option$None$const, "", false, Option$None$const, false, "", false, Option$None$const));
 }
 function fetch_reported_users() {
   let url = "/v1/me/reports";
@@ -13404,7 +13671,7 @@ function handle_delete_post(model, id2) {
       return [new LoggedIn(model$1), none2()];
     } else {
       return [
-        new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, prepend2(model$1.deleting_posts, id2), model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+        new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, prepend2(model$1.deleting_posts, id2), model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
         delete_post(id2)
       ];
     }
@@ -13439,12 +13706,12 @@ function handle_bookmark_toggle(model, post_id) {
         return [
           new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, filter(logged_in.bookmarked_post_ids, (id2) => {
             return id2 !== post_id;
-          }), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          }), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           unbookmark_post(post_id)
         ];
       } else {
         return [
-          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, prepend2(logged_in.bookmarked_post_ids, post_id), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, prepend2(logged_in.bookmarked_post_ids, post_id), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           bookmark_post(post_id)
         ];
       }
@@ -13459,7 +13726,7 @@ function handle_open_dm_modal(model, post2) {
     let $ = logged_in.current_user;
     if ($ instanceof Some && $[0].mod_action instanceof None) {
       return [
-        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, new Some(post2), "", false, Option$None$const)),
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, new Some(post2), "", false, Option$None$const, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
         none2()
       ];
     } else {
@@ -13566,18 +13833,22 @@ function set_route(model, route) {
     let model$1 = model[0];
     return new LoggedIn(new LoggedInModel((() => {
       let _record = model$1.shared_state;
-      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
-    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error));
+      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
+    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error));
   } else {
     let model$1 = model[0];
     return new Public(new PublicModel((() => {
       let _record = model$1.shared_state;
-      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
+      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
     })(), model$1.token));
   }
 }
 function empty_state() {
-  let empty_shared_state = new SharedState(Option$None$const, Option$None$const, List$Empty$const, Route$Login$const, 1, false, init3(Route$Login$const), Option$None$const);
+  let _block;
+  let _pipe = load_theme();
+  _block = from_string(_pipe);
+  let current_theme = _block;
+  let empty_shared_state = new SharedState(Option$None$const, Option$None$const, List$Empty$const, Route$Login$const, 1, false, init3(Route$Login$const), Option$None$const, current_theme);
   return new Public(new PublicModel(empty_shared_state, Option$None$const));
 }
 function update_create_post_page(model, updater) {
@@ -13598,12 +13869,32 @@ function update_create_post_page(model, updater) {
     return [
       new LoggedIn(new LoggedInModel((() => {
         let _record = logged_in.shared_state;
-        return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, new CreatePost2(next_page), _record.error);
-      })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+        return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, new CreatePost2(next_page), _record.error, _record.theme);
+      })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
       eff
     ];
   } else {
     return [model, none2()];
+  }
+}
+function apply_theme_effect(selected) {
+  return from2((_) => {
+    return apply_theme(to_string6(selected));
+  });
+}
+function set_theme(model, selected) {
+  if (model instanceof LoggedIn) {
+    let model$1 = model[0];
+    return new LoggedIn(new LoggedInModel((() => {
+      let _record = model$1.shared_state;
+      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, selected);
+    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error));
+  } else {
+    let model$1 = model[0];
+    return new Public(new PublicModel((() => {
+      let _record = model$1.shared_state;
+      return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, selected);
+    })(), model$1.token));
   }
 }
 function logout() {
@@ -13627,8 +13918,8 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = logged_in.shared_state;
-            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$CreatePost$const, _record.current_page, _record.loading_posts, new CreatePost2(init2()), _record.error);
-          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$CreatePost$const, _record.current_page, _record.loading_posts, new CreatePost2(init2()), _record.error, _record.theme);
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           none2()
         ];
       } else {
@@ -13646,7 +13937,7 @@ function update3(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, Option$None$const, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, Option$None$const, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           none2()
         ];
       } else {
@@ -13659,7 +13950,7 @@ function update3(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, false, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, false, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             report_user(report.reportee, report.reason)
           ];
         } else {
@@ -13683,12 +13974,12 @@ function update3(model, message2) {
       if (msg instanceof UserTypedDmDraft) {
         let value3 = msg[0];
         return [
-          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, value3, logged_in.dm_modal_sending, Option$None$const)),
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, value3, logged_in.dm_modal_sending, Option$None$const, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           none2()
         ];
       } else if (msg instanceof UserClickedCancelDm) {
         return [
-          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, Option$None$const, "", false, Option$None$const)),
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, Option$None$const, "", false, Option$None$const, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           none2()
         ];
       } else {
@@ -13700,19 +13991,19 @@ function update3(model, message2) {
             let trimmed = trim(logged_in.dm_modal_draft);
             if (trimmed === "") {
               return [
-                new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, new Some("Message cannot be empty."))),
+                new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, new Some("Message cannot be empty."), logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
                 none2()
               ];
             } else {
               let body2 = trimmed;
               return [
-                new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, true, Option$None$const)),
+                new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, true, Option$None$const, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
                 send_ws_event(new SendMessage(post2.author_id, body2, new Some(post2.id)))
               ];
             }
           } else {
             return [
-              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, new Some("Messaging connection is not ready. Please try again."))),
+              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, new Some("Messaging connection is not ready. Please try again."), logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
               none2()
             ];
           }
@@ -13736,7 +14027,7 @@ function update3(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             (() => {
               let _pipe = repost(post2);
               return map8(_pipe, (var0) => {
@@ -13758,7 +14049,7 @@ function update3(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             none2()
           ];
         } else {
@@ -13778,8 +14069,8 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = logged_in.shared_state;
-            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
-          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           fetch_posts(next_page)
         ];
       } else {
@@ -13814,7 +14105,7 @@ function update3(model, message2) {
           return [
             new Public(new PublicModel((() => {
               let _record = model$1.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, new Login3(new Model6(form2, Option$None$const)), _record.error);
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, new Login3(new Model6(form2, Option$None$const)), _record.error, _record.theme);
             })(), model$1.token)),
             none2()
           ];
@@ -13847,7 +14138,7 @@ function update3(model, message2) {
           return [
             new Public(new PublicModel((() => {
               let _record = model$1.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Login$const, _record.current_page, _record.loading_posts, new Login3(new Model6(login_form(), new Some(rsvp_error_to_string(err)))), _record.error);
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Login$const, _record.current_page, _record.loading_posts, new Login3(new Model6(login_form(), new Some(rsvp_error_to_string(err)))), _record.error, _record.theme);
             })(), model$1.token)),
             none2()
           ];
@@ -13878,7 +14169,7 @@ function update3(model, message2) {
           return [
             new Public(new PublicModel((() => {
               let _record = model$1.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Register$const, _record.current_page, _record.loading_posts, new Register2(new FormPage2(form2)), _record.error);
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Register$const, _record.current_page, _record.loading_posts, new Register2(new FormPage2(form2)), _record.error, _record.theme);
             })(), model$1.token)),
             none2()
           ];
@@ -13903,7 +14194,7 @@ function update3(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           (() => {
             let _pipe = repost(post2);
             return map8(_pipe, (var0) => {
@@ -13928,7 +14219,7 @@ function update3(model, message2) {
               } else {
                 return model$1.reposted_posts;
               }
-            })(), model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            })(), model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             none2()
           ];
         } else {
@@ -13958,8 +14249,8 @@ function update3(model, message2) {
           return [
             new LoggedIn(new LoggedInModel((() => {
               let _record = logged_in.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Home$const, 1, true, new CreatePost2(init2()), _record.error);
-            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Home$const, 1, true, new CreatePost2(init2()), _record.error, _record.theme);
+            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
             fetch_posts(1)
           ];
         } else {
@@ -14128,7 +14419,7 @@ function update3(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, prepend2(model$1.followed_users, username), model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, prepend2(model$1.followed_users, username), model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           (() => {
             let _pipe = follow_user(username);
             return map8(_pipe, (var0) => {
@@ -14163,8 +14454,8 @@ function update3(model, message2) {
           return [
             new LoggedIn(new LoggedInModel((() => {
               let _record = logged_in.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
-            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
+            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
             fetch_profile(username, next_page)
           ];
         } else {
@@ -14180,7 +14471,7 @@ function update3(model, message2) {
           return [
             new Public(new PublicModel((() => {
               let _record = public$.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
             })(), public$.token)),
             fetch_profile(username, next_page)
           ];
@@ -14199,7 +14490,7 @@ function update3(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             (() => {
               let _pipe = repost(post2);
               return map8(_pipe, (var0) => {
@@ -14221,7 +14512,7 @@ function update3(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             none2()
           ];
         } else {
@@ -14307,7 +14598,7 @@ function update3(model, message2) {
             });
             return new LoggedInModel(_record.shared_state, _record.pending_repost, _record.reposted_posts, filter(model$1.followed_users, (user) => {
               return user !== username;
-            }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error);
+            }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error, _record.editing_bio, _record.bio_draft, _record.saving_bio, _record.bio_error);
           })()),
           (() => {
             let _pipe = unfollow_user(username);
@@ -14326,7 +14617,7 @@ function update3(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             none2()
           ];
         } else {
@@ -14378,8 +14669,8 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = logged_in.shared_state;
-            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
-          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           (() => {
             let _pipe = fetch_auth_user_profile(next_page);
             return map8(_pipe, (var0) => {
@@ -14390,7 +14681,76 @@ function update3(model, message2) {
       } else {
         return [model, none2()];
       }
-    } else {
+    } else if (msg instanceof UserClickedEditBio) {
+      if (model instanceof LoggedIn) {
+        let logged_in = model[0];
+        let _block;
+        let $ = logged_in.shared_state.profile;
+        if ($ instanceof Some) {
+          let user_profile = $[0];
+          _block = unwrap(user_profile.bio, "");
+        } else {
+          _block = "";
+        }
+        let current_bio = _block;
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, true, current_bio, logged_in.saving_bio, Option$None$const)),
+          none2()
+        ];
+      } else {
+        return [model, none2()];
+      }
+    } else if (msg instanceof UserTypedBio) {
+      let value3 = msg[0];
+      if (model instanceof LoggedIn) {
+        let logged_in = model[0];
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, value3, logged_in.saving_bio, Option$None$const)),
+          none2()
+        ];
+      } else {
+        return [model, none2()];
+      }
+    } else if (msg instanceof UserClickedCancelEditBio) {
+      if (model instanceof LoggedIn) {
+        let logged_in = model[0];
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, false, logged_in.bio_draft, logged_in.saving_bio, Option$None$const)),
+          none2()
+        ];
+      } else {
+        return [model, none2()];
+      }
+    } else if (msg instanceof UserSubmittedBio) {
+      if (model instanceof LoggedIn) {
+        let logged_in = model[0];
+        let $ = logged_in.saving_bio;
+        if ($) {
+          return [new LoggedIn(logged_in), none2()];
+        } else {
+          let trimmed = trim(logged_in.bio_draft);
+          let $1 = string_length(trimmed) > bio_max_length;
+          if ($1) {
+            return [
+              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, new Some("bio must not be more than " + to_string(bio_max_length) + " characters"))),
+              none2()
+            ];
+          } else {
+            return [
+              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, true, Option$None$const)),
+              (() => {
+                let _pipe = update_bio(trimmed);
+                return map8(_pipe, (var0) => {
+                  return new ProfileMessage(var0);
+                });
+              })()
+            ];
+          }
+        }
+      } else {
+        return [model, none2()];
+      }
+    } else if (msg instanceof ServerReturnedAuthUserProfile) {
       let res = msg[0];
       if (res instanceof Ok2) {
         let profile = res[0];
@@ -14399,8 +14759,8 @@ function update3(model, message2) {
           return [
             new LoggedIn(new LoggedInModel((() => {
               let _record = model$1.shared_state;
-              return new SharedState(new Some(profile), _record.pending_share, _record.shared_posts, _record.current_route, profile.pagination.page, false, _record.page_model, _record.error);
-            })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+              return new SharedState(new Some(profile), _record.pending_share, _record.shared_posts, _record.current_route, profile.pagination.page, false, _record.page_model, _record.error, _record.theme);
+            })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, false, unwrap(profile.bio, ""), false, Option$None$const)),
             none2()
           ];
         } else {
@@ -14419,6 +14779,38 @@ function update3(model, message2) {
           return [model, none2()];
         }
       }
+    } else {
+      let res = msg[0];
+      if (model instanceof LoggedIn) {
+        let logged_in = model[0];
+        if (res instanceof Ok2) {
+          let updated_bio = res[0];
+          let _block;
+          let $ = logged_in.shared_state.profile;
+          if ($ instanceof Some) {
+            let user_profile = $[0];
+            _block = new Some(new UserProfile(user_profile.username, user_profile.id, updated_bio, user_profile.followees, user_profile.created_at, user_profile.posts, user_profile.pagination));
+          } else {
+            _block = $;
+          }
+          let next_profile = _block;
+          return [
+            new LoggedIn(new LoggedInModel((() => {
+              let _record = logged_in.shared_state;
+              return new SharedState(next_profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
+            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, false, unwrap(updated_bio, ""), false, Option$None$const)),
+            none2()
+          ];
+        } else {
+          let err = res[0];
+          return [
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, false, new Some(rsvp_error_to_string(err)))),
+            none2()
+          ];
+        }
+      } else {
+        return [model, none2()];
+      }
     }
   } else if (message2 instanceof BookmarksMessage) {
     let msg = message2[0];
@@ -14433,7 +14825,7 @@ function update3(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             (() => {
               let _pipe = repost(post2);
               return map8(_pipe, (var0) => {
@@ -14455,7 +14847,7 @@ function update3(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             none2()
           ];
         } else {
@@ -14475,8 +14867,8 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = logged_in.shared_state;
-            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
-          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           fetch_bookmarks(next_page)
         ];
       } else {
@@ -14492,7 +14884,7 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, filter(model$1.reported_users, (user) => {
             return user !== username;
-          }), model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+          }), model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           (() => {
             let _pipe = mute_user(username);
             return map8(_pipe, (var0) => {
@@ -14510,7 +14902,7 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, filter(model$1.reported_users, (user) => {
             return user !== username;
-          }), model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+          }), model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           (() => {
             let _pipe = ban_user(username);
             return map8(_pipe, (var0) => {
@@ -14540,11 +14932,11 @@ function update3(model, message2) {
       let res = msg[0];
       if (res instanceof Ok2) {
         let reports = res[0];
-        echo2(reports, undefined, "src/client.gleam", 2044);
+        echo2(reports, undefined, "src/client.gleam", 2212);
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             none2()
           ];
         } else {
@@ -14626,13 +15018,13 @@ function update3(model, message2) {
         }
         let read_effect = _block;
         return [
-          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, new Some(conversation_id), List$Empty$const, logged_in.loading_conversations, true, logged_in.chat_draft, logged_in.sending_chat, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, new Some(conversation_id), List$Empty$const, logged_in.loading_conversations, true, logged_in.chat_draft, logged_in.sending_chat, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           batch(prepend(fetch_conversation_messages(conversation_id), prepend(read_effect, List$Empty$const)))
         ];
       } else if (msg instanceof UserTypedMessage) {
         let value3 = msg[0];
         return [
-          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, value3, logged_in.sending_chat, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, value3, logged_in.sending_chat, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           none2()
         ];
       } else {
@@ -14650,7 +15042,7 @@ function update3(model, message2) {
               if (body2 !== "") {
                 let conv = active_conv[0];
                 return [
-                  new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, true, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+                  new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, true, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
                   send_ws_event(new SendMessage(conv.other_user_id, body2, Option$None$const))
                 ];
               } else {
@@ -14661,13 +15053,13 @@ function update3(model, message2) {
             }
           } else {
             return [
-              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, new Some("Messaging connection is not ready. Reconnecting..."), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, new Some("Messaging connection is not ready. Reconnecting..."), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
               none2()
             ];
           }
         } else if (!$1) {
           return [
-            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, new Some("Messaging connection is not ready. Reconnecting..."), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, new Some("Messaging connection is not ready. Reconnecting..."), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
             none2()
           ];
         } else {
@@ -14677,11 +15069,15 @@ function update3(model, message2) {
     } else {
       return [model, none2()];
     }
+  } else if (message2 instanceof SettingsMessage) {
+    let msg = message2[0];
+    let selected = msg[0];
+    return [set_theme(model, selected), apply_theme_effect(selected)];
   } else if (message2 instanceof WsOpened) {
     if (model instanceof LoggedIn) {
       let logged_in = model[0];
       return [
-        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, true, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, true, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
         fetch_conversations()
       ];
     } else {
@@ -14700,7 +15096,7 @@ function update3(model, message2) {
     if (model instanceof LoggedIn) {
       let logged_in = model[0];
       return [
-        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, false, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, false, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
         none2()
       ];
     } else {
@@ -14745,12 +15141,12 @@ function update3(model, message2) {
             } else {
               return logged_in.loading_messages;
             }
-          })(), logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          })(), logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           load_effect
         ];
       } else {
         return [
-          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, false, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, false, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           none2()
         ];
       }
@@ -14767,13 +15163,13 @@ function update3(model, message2) {
         if (res instanceof Ok2) {
           let msgs = res[0];
           return [
-            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, msgs, logged_in.loading_conversations, false, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, msgs, logged_in.loading_conversations, false, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
             none2()
           ];
         } else {
           let err = res[0];
           return [
-            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, false, logged_in.chat_draft, logged_in.sending_chat, new Some(rsvp_error_to_string(err)), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, false, logged_in.chat_draft, logged_in.sending_chat, new Some(rsvp_error_to_string(err)), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
             none2()
           ];
         }
@@ -14805,8 +15201,8 @@ function update3(model, message2) {
               } else {
                 return model$1.shared_state.shared_posts;
               }
-            })(), _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
-          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            })(), _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
+          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           none2()
         ];
       } else {
@@ -14822,7 +15218,7 @@ function update3(model, message2) {
               } else {
                 return model$1.shared_state.shared_posts;
               }
-            })(), _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
+            })(), _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
           })(), model$1.token)),
           none2()
         ];
@@ -14833,8 +15229,8 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = model$1.shared_state;
-            return new SharedState(_record.profile, Option$None$const, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
-          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            return new SharedState(_record.profile, Option$None$const, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
+          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           none2()
         ];
       } else {
@@ -14842,7 +15238,7 @@ function update3(model, message2) {
         return [
           new Public(new PublicModel((() => {
             let _record = model$1.shared_state;
-            return new SharedState(_record.profile, Option$None$const, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
+            return new SharedState(_record.profile, Option$None$const, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error, _record.theme);
           })(), model$1.token)),
           none2()
         ];
@@ -14938,7 +15334,7 @@ function update3(model, message2) {
           let _block;
           if (base instanceof LoggedIn) {
             let logged_in = base[0];
-            _block = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, true, is_some(maybe_conv_id), logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error));
+            _block = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, true, is_some(maybe_conv_id), logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error));
           } else {
             _block = base;
           }
@@ -14998,7 +15394,7 @@ function update3(model, message2) {
         let model$1 = model[0];
         return [
           (() => {
-            let _pipe = new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, Option$None$const, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error));
+            let _pipe = new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, Option$None$const, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error));
             return set_error(_pipe, rsvp_error_to_string(err));
           })(),
           none2()
@@ -15016,8 +15412,8 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = model$1.shared_state;
-            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, paginated.pagination.page, false, _record.page_model, _record.error);
-          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, paginated.posts, paginated.pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, paginated.pagination.page, false, _record.page_model, _record.error, _record.theme);
+          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, paginated.posts, paginated.pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           none2()
         ];
       } else {
@@ -15045,8 +15441,8 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = model$1.shared_state;
-            return new SharedState(new Some(profile), _record.pending_share, _record.shared_posts, _record.current_route, profile.pagination.page, false, _record.page_model, _record.error);
-          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            return new SharedState(new Some(profile), _record.pending_share, _record.shared_posts, _record.current_route, profile.pagination.page, false, _record.page_model, _record.error, _record.theme);
+          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           none2()
         ];
       } else {
@@ -15054,7 +15450,7 @@ function update3(model, message2) {
         return [
           new Public(new PublicModel((() => {
             let _record = model$1.shared_state;
-            return new SharedState(new Some(profile), _record.pending_share, _record.shared_posts, _record.current_route, profile.pagination.page, false, _record.page_model, _record.error);
+            return new SharedState(new Some(profile), _record.pending_share, _record.shared_posts, _record.current_route, profile.pagination.page, false, _record.page_model, _record.error, _record.theme);
           })(), model$1.token)),
           none2()
         ];
@@ -15084,7 +15480,7 @@ function update3(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, Option$None$const, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, Option$None$const, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           none2()
         ];
       } else {
@@ -15105,7 +15501,7 @@ function update3(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           none2()
         ];
       } else {
@@ -15122,7 +15518,7 @@ function update3(model, message2) {
       if (model instanceof LoggedIn) {
         let logged_in = model[0];
         return [
-          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           none2()
         ];
       } else {
@@ -15141,8 +15537,8 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = logged_in.shared_state;
-            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, paginated.pagination.page, false, _record.page_model, _record.error);
-          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, paginated.bookmarks, paginated.pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, paginated.pagination.page, false, _record.page_model, _record.error, _record.theme);
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, paginated.bookmarks, paginated.pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           none2()
         ];
       } else {
@@ -15171,7 +15567,7 @@ function update3(model, message2) {
       });
       if (res instanceof Ok2) {
         return [
-          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           none2()
         ];
       } else {
@@ -15180,7 +15576,7 @@ function update3(model, message2) {
           (() => {
             let _pipe = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, filter(logged_in.bookmarked_post_ids, (id2) => {
               return id2 !== post_id;
-            }), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error));
+            }), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error));
             return set_error(_pipe, rsvp_error_to_string(err));
           })(),
           none2()
@@ -15212,19 +15608,19 @@ function update3(model, message2) {
             return [
               new LoggedIn(new LoggedInModel((() => {
                 let _record = logged_in.shared_state;
-                return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, target_page, true, _record.page_model, _record.error);
-              })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, List$Empty$const, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+                return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, target_page, true, _record.page_model, _record.error, _record.theme);
+              })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, List$Empty$const, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
               fetch_bookmarks(target_page)
             ];
           } else {
             return [
-              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, remaining, next_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, remaining, next_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
               none2()
             ];
           }
         } else {
           return [
-            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
             none2()
           ];
         }
@@ -15240,7 +15636,7 @@ function update3(model, message2) {
         let restored_ids = _block;
         return [
           (() => {
-            let _pipe = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, restored_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error));
+            let _pipe = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, restored_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error));
             return set_error(_pipe, rsvp_error_to_string(err));
           })(),
           none2()
@@ -15267,7 +15663,7 @@ function update3(model, message2) {
         } else {
           return model$12.bookmarked_post_ids;
         }
-      })(), model$12.pending_bookmarks, model$12.bookmarks, model$12.bookmarks_pagination, model$12.reports, model$12.navbar_search, model$12.following_search, model$12.ws_connected, model$12.conversations, model$12.active_conversation_id, model$12.active_messages, model$12.loading_conversations, model$12.loading_messages, model$12.chat_draft, model$12.sending_chat, model$12.dm_error, model$12.dm_modal_post, model$12.dm_modal_draft, model$12.dm_modal_sending, model$12.dm_modal_error));
+      })(), model$12.pending_bookmarks, model$12.bookmarks, model$12.bookmarks_pagination, model$12.reports, model$12.navbar_search, model$12.following_search, model$12.ws_connected, model$12.conversations, model$12.active_conversation_id, model$12.active_messages, model$12.loading_conversations, model$12.loading_messages, model$12.chat_draft, model$12.sending_chat, model$12.dm_error, model$12.dm_modal_post, model$12.dm_modal_draft, model$12.dm_modal_sending, model$12.dm_modal_error, model$12.editing_bio, model$12.bio_draft, model$12.saving_bio, model$12.bio_error));
     } else {
       _block = model;
     }
@@ -15423,7 +15819,7 @@ function update3(model, message2) {
         let _record = map_both_searches(logged_in, (search3) => {
           return update_search_follow_state(search3, username, true);
         });
-        _block$1 = new LoggedInModel(_record.shared_state, _record.pending_repost, _record.reposted_posts, next_followed, _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error);
+        _block$1 = new LoggedInModel(_record.shared_state, _record.pending_repost, _record.reposted_posts, next_followed, _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error, _record.editing_bio, _record.bio_draft, _record.saving_bio, _record.bio_error);
         let updated = _block$1;
         return [new LoggedIn(updated), refresh_after_follow_change(updated)];
       } else {
@@ -15452,7 +15848,7 @@ function update3(model, message2) {
         });
         _block = new LoggedInModel(_record.shared_state, _record.pending_repost, _record.reposted_posts, filter(logged_in.followed_users, (u) => {
           return u !== username;
-        }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error);
+        }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error, _record.editing_bio, _record.bio_draft, _record.saving_bio, _record.bio_error);
         let updated = _block;
         return [new LoggedIn(updated), refresh_after_follow_change(updated)];
       } else {
@@ -15495,40 +15891,50 @@ function init4(_) {
   let initial_route = get_route();
   let initial_page = get_page();
   let _block;
-  if (initial_route instanceof Home) {
-    _block = get_auth_user();
-  } else if (initial_route instanceof CreatePost) {
-    _block = get_auth_user();
-  } else if (initial_route instanceof Following) {
-    _block = get_auth_user();
-  } else if (initial_route instanceof Profile) {
-    _block = get_auth_user();
-  } else if (initial_route instanceof Bookmarks) {
-    _block = get_auth_user();
-  } else if (initial_route instanceof Report2) {
-    _block = get_auth_user();
-  } else if (initial_route instanceof Messages) {
-    _block = get_auth_user();
-  } else {
-    _block = get_optional_auth_user();
-  }
-  let route_effect = _block;
+  let _pipe = load_theme();
+  _block = from_string(_pipe);
+  let initial_theme = _block;
   let _block$1;
+  if (initial_route instanceof Home) {
+    _block$1 = get_auth_user();
+  } else if (initial_route instanceof CreatePost) {
+    _block$1 = get_auth_user();
+  } else if (initial_route instanceof Following) {
+    _block$1 = get_auth_user();
+  } else if (initial_route instanceof Profile) {
+    _block$1 = get_auth_user();
+  } else if (initial_route instanceof Bookmarks) {
+    _block$1 = get_auth_user();
+  } else if (initial_route instanceof Report2) {
+    _block$1 = get_auth_user();
+  } else if (initial_route instanceof Messages) {
+    _block$1 = get_auth_user();
+  } else {
+    _block$1 = get_optional_auth_user();
+  }
+  let route_effect = _block$1;
+  let _block$2;
   if (initial_route instanceof Activate) {
     let token2 = initial_route.token;
-    _block$1 = token2;
+    _block$2 = token2;
   } else {
-    _block$1 = Option$None$const;
+    _block$2 = Option$None$const;
   }
-  let token = _block$1;
-  let model = new Public(new PublicModel(new SharedState(Option$None$const, Option$None$const, List$Empty$const, initial_route, initial_page, false, init3(initial_route), Option$None$const), token));
+  let token = _block$2;
+  let model = new Public(new PublicModel(new SharedState(Option$None$const, Option$None$const, List$Empty$const, initial_route, initial_page, false, init3(initial_route), Option$None$const, initial_theme), token));
   return [model, route_effect];
 }
 function main2() {
-  let app = application3(init4, update3, subscriptions, view13);
+  let app = application3(init4, update3, subscriptions, view14);
   let $ = start4(app, "#app", undefined);
   if (!($ instanceof Ok2)) {
-    throw makeError("let_assert", FILEPATH2, "client", 38, "main", "Pattern match failed, no pattern matched the value.", { value: $, start: 966, end: 1015, pattern_start: 977, pattern_end: 982 });
+    throw makeError("let_assert", FILEPATH2, "client", 40, "main", "Pattern match failed, no pattern matched the value.", {
+      value: $,
+      start: 1014,
+      end: 1063,
+      pattern_start: 1025,
+      pattern_end: 1030
+    });
   }
   return;
 }
@@ -15662,9 +16068,9 @@ class Echo$Inspector2 {
     return body2 + "])";
   }
   #customType(record) {
-    const props = globalThis.Object.keys(record).map((label3) => {
-      const value3 = this.inspect(record[label3]);
-      return isNaN(parseInt(label3)) ? `${label3}: ${value3}` : value3;
+    const props = globalThis.Object.keys(record).map((label4) => {
+      const value3 = this.inspect(record[label4]);
+      return isNaN(parseInt(label4)) ? `${label4}: ${value3}` : value3;
     }).join(", ");
     return props ? `${record.constructor.name}(${props})` : record.constructor.name;
   }

@@ -13,6 +13,24 @@
     --color-watercourse-900: #193b2f;
     --color-watercourse-950: #0d211a;
 
+    --color-dripple-base: #131c21;
+    --color-dripple-surface: #1a242a;
+    --color-dripple-surface-hover: #223038;
+    --color-dripple-border: #2d3f4a;
+
+    --color-dripple-text: #e8eef2;
+    --color-dripple-muted: #8ea2ad;
+
+    --color-dripple-primary: #1f6f4f;
+    --color-dripple-accent: #3ecf8e;
+    --color-dripple-accent-hover: #5ae0a4;
+    --color-dripple-link: #86efac;
+    --color-dripple-visited: #52b788;
+    --color-dripple-success: #4ade80;
+    --color-dripple-warning: #f87171;
+}
+
+[data-theme="classic"] {
     --color-dripple-base: #111b15;
     --color-dripple-surface: #192920;
     --color-dripple-surface-hover: #21362a;
@@ -28,4 +46,12 @@
     --color-dripple-visited: #c99a36;
     --color-dripple-success: #52c48c;
     --color-dripple-warning: #ff5c5c;
+}
+
+@layer base {
+    html,
+    body {
+        background-color: var(--color-dripple-base);
+        color: var(--color-dripple-text);
+    }
 }

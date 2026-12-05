@@ -165,6 +165,13 @@ pub fn navbar(
         None -> [
           html.a(
             [
+              attribute.href("/settings"),
+              attribute.class("hover:text-dripple-accent transition-colors"),
+            ],
+            [html.text("Settings")],
+          ),
+          html.a(
+            [
               event.prevent_default(event.on_click(UserClickedRegister)),
               attribute.href("/register"),
               attribute.class("hover:text-dripple-accent transition-colors"),
@@ -335,6 +342,16 @@ pub fn action_list(current_route: route.Route, unread_dm_count: Int) {
               )
             False -> element.none()
           },
+        ],
+      ),
+      html.a(
+        [
+          attribute.class(link_class(current_route == route.Settings)),
+          attribute.href("/settings"),
+        ],
+        [
+          icon.settings(),
+          html.text("Settings"),
         ],
       ),
     ],

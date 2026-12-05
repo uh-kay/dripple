@@ -9,9 +9,11 @@ import client/page/messages
 import client/page/profile
 import client/page/register
 import client/page/report
+import client/page/settings
 import client/page/user
 import client/page_model
 import client/route
+import client/theme
 import gleam/dynamic/decode
 import gleam/http/response
 import gleam/int
@@ -96,6 +98,7 @@ pub type SharedState {
     loading_posts: Bool,
     page_model: page_model.PageModel,
     error: option.Option(String),
+    theme: theme.Theme,
   )
 }
 
@@ -165,6 +168,7 @@ type Message {
   BookmarksMessage(bookmarks.Message)
   ReportPageMessage(report.Message)
   MessagesPageMessage(messages.Message)
+  SettingsMessage(settings.Message)
 
   WsOpened
   WsReceived(off_topic.WebsocketMessage)
@@ -232,6 +236,7 @@ type Message {
 fn init(_) -> #(Model, Effect(Message)) {
   let initial_route = route.get_route()
   let initial_page = route.get_page()
+  let initial_theme = load_theme() |> theme.from_string
   let route_effect = case initial_route {
     route.Profile
     | route.Bookmarks
@@ -258,6 +263,7 @@ fn init(_) -> #(Model, Effect(Message)) {
         error: None,
         page_model: page_model.init(initial_route),
         profile: None,
+        theme: initial_theme,
       ),
       token:,
     ))
@@ -285,6 +291,7 @@ fn set_route(model: Model, route: route.Route) -> Model {
 }
 
 fn empty_state() -> Model {
+  let current_theme = load_theme() |> theme.from_string
   let empty_shared_state =
     SharedState(
       pending_share: None,
@@ -295,9 +302,29 @@ fn empty_state() -> Model {
       error: None,
       page_model: page_model.init(route.Login),
       profile: None,
+      theme: current_theme,
     )
 
   Public(PublicModel(shared_state: empty_shared_state, token: None))
+}
+
+fn set_theme(model: Model, selected: theme.Theme) -> Model {
+  case model {
+    LoggedIn(model) ->
+      LoggedIn(
+        LoggedInModel(
+          ..model,
+          shared_state: SharedState(..model.shared_state, theme: selected),
+        ),
+      )
+    Public(model) ->
+      Public(
+        PublicModel(
+          ..model,
+          shared_state: SharedState(..model.shared_state, theme: selected),
+        ),
+      )
+  }
 }
 
 fn set_loading_posts(model: Model, loading: Bool) -> Model {
@@ -776,6 +803,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
         component.UserClickedLogout -> #(model, logout())
         component.SearchMessage(search_msg) ->
           handle_user_search_message(model, NavbarSearch, search_msg)
+      }
+    SettingsMessage(msg) ->
+      case msg {
+        settings.UserSelectedTheme(selected) -> #(
+          set_theme(model, selected),
+          apply_theme_effect(selected),
+        )
       }
     HomeMessage(msg) ->
       case msg {
@@ -3074,6 +3108,12 @@ fn view_logged_in(model: LoggedInModel) {
         )),
         MessagesPageMessage,
       )
+    route.Settings ->
+      layout(
+        model,
+        settings.view(settings.Model(active_theme: model.shared_state.theme)),
+        SettingsMessage,
+      )
   }
 }
 
@@ -3120,6 +3160,12 @@ fn view_public(model: PublicModel) {
         model,
         activate.view(activate.Model(token: model.token)),
         ActivateMessage,
+      )
+    route.Settings ->
+      public_layout(
+        model,
+        settings.view(settings.Model(active_theme: model.shared_state.theme)),
+        SettingsMessage,
       )
     route.Logout
     | route.Following
@@ -3204,6 +3250,16 @@ fn scroll_to_top() -> Nil
 
 @external(javascript, "./client.ffi.mjs", "delay")
 fn delay(ms: Int, callback: fn() -> Nil) -> Nil
+
+@external(javascript, "./client.ffi.mjs", "load_theme")
+fn load_theme() -> String
+
+@external(javascript, "./client.ffi.mjs", "apply_theme")
+fn apply_theme(theme: String) -> Nil
+
+fn apply_theme_effect(selected: theme.Theme) -> Effect(Message) {
+  effect.from(fn(_) { apply_theme(theme.to_string(selected)) })
+}
 
 fn schedule_search_debounce(
   target: SearchTarget,

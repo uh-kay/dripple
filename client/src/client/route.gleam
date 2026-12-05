@@ -19,6 +19,7 @@ pub type Route {
   Bookmarks
   Report
   Messages(conversation_id: option.Option(Int))
+  Settings
 }
 
 pub fn get_route() -> Route {
@@ -56,6 +57,7 @@ pub fn get_route() -> Route {
     ["reports"] -> Report
     ["messages"] -> Messages(option.None)
     ["messages", id] -> Messages(int.parse(id) |> option.from_result)
+    ["settings"] -> Settings
 
     _ -> NotFound
   }

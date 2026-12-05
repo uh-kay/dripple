@@ -27,6 +27,7 @@ pub type PageModel {
   Bookmarks(bookmarks.Model)
   Report(report.Model)
   Messages
+  Settings
 }
 
 pub fn init(route: route.Route) -> PageModel {
@@ -115,5 +116,6 @@ pub fn init(route: route.Route) -> PageModel {
       ))
     route.Report -> Report(report.Model(current_user: None, reports: []))
     route.Messages(_) -> Messages
+    route.Settings -> Settings
   }
 }
