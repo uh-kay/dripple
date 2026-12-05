@@ -6,6 +6,7 @@ import gleam/option.{None, Some}
 import gleam/string
 import gleam/time/calendar
 import gleam/time/timestamp
+import gleam/uri
 
 pub const username_min_length = 3
 
@@ -1048,6 +1049,73 @@ pub fn format_day(ts: timestamp.Timestamp) {
   <> int.to_string(value)
 }
 
+pub fn is_ip_host(host: String) -> Bool {
+  let normalized =
+    host
+    |> string.trim
+    |> string.lowercase
+    |> trim_trailing_dots
+
+  case normalized {
+    "" -> False
+    _ ->
+      case
+        string.starts_with(normalized, "[")
+        || string.ends_with(normalized, "]")
+        || string.contains(normalized, ":")
+      {
+        True -> True
+        False -> {
+          let labels = string.split(normalized, ".")
+          case labels {
+            [] -> False
+            _ -> list.all(labels, is_numeric_ip_label)
+          }
+        }
+      }
+  }
+}
+
+pub fn is_previewable_url(raw_url: String) -> Bool {
+  case uri.parse(string.trim(raw_url)) {
+    Ok(parsed) -> {
+      let valid_scheme = case parsed.scheme {
+        Some(scheme) ->
+          case string.lowercase(scheme) {
+            "http" | "https" -> True
+            _ -> False
+          }
+        None -> False
+      }
+
+      case valid_scheme, parsed.host {
+        True, Some(host) -> {
+          let normalized =
+            host
+            |> string.lowercase
+            |> trim_trailing_dots
+
+          let blocked_name =
+            normalized == ""
+            || normalized == "localhost"
+            || string.ends_with(normalized, ".localhost")
+            || string.ends_with(normalized, ".local")
+            || string.ends_with(normalized, ".internal")
+
+          let labels = string.split(normalized, ".")
+          let has_valid_domain_shape =
+            string.contains(normalized, ".")
+            && list.all(labels, fn(label) { label != "" })
+
+          !blocked_name && has_valid_domain_shape && !is_ip_host(normalized)
+        }
+        _, _ -> False
+      }
+    }
+    Error(_) -> False
+  }
+}
+
 pub fn extract_first_url(text: String) -> option.Option(String) {
   text
   |> string.replace("\r\n", " ")
@@ -1061,25 +1129,68 @@ pub fn extract_first_url(text: String) -> option.Option(String) {
       |> trim_leading_wrappers
       |> trim_trailing_punctuation
 
-    let lowered = string.lowercase(candidate)
-    case
-      string.starts_with(lowered, "http://")
-      || string.starts_with(lowered, "https://")
-    {
-      True -> {
-        let after_scheme = case string.starts_with(lowered, "https://") {
-          True -> string.drop_start(candidate, 8)
-          False -> string.drop_start(candidate, 7)
-        }
-        case string.trim(after_scheme) {
-          "" -> Error(Nil)
-          _ -> Ok(candidate)
-        }
-      }
+    case is_previewable_url(candidate) {
+      True -> Ok(candidate)
       False -> Error(Nil)
     }
   })
   |> option.from_result
+}
+
+fn trim_trailing_dots(value: String) -> String {
+  case string.ends_with(value, ".") {
+    True -> trim_trailing_dots(string.drop_end(value, 1))
+    False -> value
+  }
+}
+
+fn is_numeric_ip_label(label: String) -> Bool {
+  case label {
+    "" -> False
+    _ ->
+      case string.starts_with(label, "0x") {
+        True -> {
+          let hex_part = string.drop_start(label, 2)
+          hex_part != "" && all_chars_match(hex_part, is_hex_digit)
+        }
+        False -> all_chars_match(label, is_ascii_digit)
+      }
+  }
+}
+
+fn all_chars_match(value: String, pred: fn(String) -> Bool) -> Bool {
+  value
+  |> string.to_graphemes
+  |> list.all(pred)
+}
+
+fn is_ascii_digit(ch: String) -> Bool {
+  case ch {
+    "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" -> True
+    _ -> False
+  }
+}
+
+fn is_hex_digit(ch: String) -> Bool {
+  case ch {
+    "0"
+    | "1"
+    | "2"
+    | "3"
+    | "4"
+    | "5"
+    | "6"
+    | "7"
+    | "8"
+    | "9"
+    | "a"
+    | "b"
+    | "c"
+    | "d"
+    | "e"
+    | "f" -> True
+    _ -> False
+  }
 }
 
 fn trim_leading_wrappers(token: String) -> String {

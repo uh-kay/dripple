@@ -26,6 +26,33 @@ pub fn extract_first_url_embedded_test() {
     == Some("http://first.dev/a")
 }
 
+pub fn extract_first_url_ignores_ip_addresses_test() {
+  assert shared.extract_first_url("http://127.0.0.1/admin") == None
+  assert shared.extract_first_url("https://1.1.1.1/") == None
+  assert shared.extract_first_url("http://192.168.1.10:8080/dashboard") == None
+  assert shared.extract_first_url("http://[::1]:8000/v1/health") == None
+  assert shared.extract_first_url("https://[2001:db8::1]/path") == None
+  assert shared.extract_first_url("http://2130706433/") == None
+  assert shared.extract_first_url("http://0x7f000001/") == None
+  assert shared.extract_first_url("http://localhost:8000/v1/health") == None
+  assert shared.extract_first_url(
+      "Server at http://192.168.1.1, docs at https://example.com/docs",
+    )
+    == Some("https://example.com/docs")
+}
+
+pub fn is_previewable_url_test() {
+  assert shared.is_previewable_url("https://example.com/page") == True
+  assert shared.is_previewable_url("http://123.example.org") == True
+  assert shared.is_previewable_url("https://1.1.1.1/") == False
+  assert shared.is_previewable_url("http://127.0.0.1/admin") == False
+  assert shared.is_previewable_url("http://[::1]:8000/") == False
+  assert shared.is_previewable_url("http://localhost:8000/") == False
+  assert shared.is_previewable_url("http://service.local/") == False
+  assert shared.is_previewable_url("http://intranet/admin") == False
+  assert shared.is_previewable_url("javascript:alert(1)") == False
+}
+
 pub fn post_json_roundtrip_test() {
   let post =
     shared.Post(

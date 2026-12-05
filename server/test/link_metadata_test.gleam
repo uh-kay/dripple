@@ -107,7 +107,10 @@ pub fn ssrf_url_validation_test() {
   assert request.is_safe_public_url("http://10.0.0.1/") == False
   assert request.is_safe_public_url("http://192.168.1.10/") == False
   assert request.is_safe_public_url("http://172.16.0.5/") == False
+  assert request.is_safe_public_url("https://1.1.1.1/") == False
+  assert request.is_safe_public_url("http://[::1]:8000/") == False
+  assert request.is_safe_public_url("https://[2606:4700:4700::1111]/") == False
   assert request.is_safe_public_url("file:///etc/passwd") == False
   assert request.is_safe_public_url("javascript:alert(1)") == False
-  assert request.is_safe_public_url("https://1.1.1.1/") == True
+  assert request.is_safe_public_url("https://example.com/article") == True
 }

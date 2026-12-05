@@ -9,6 +9,7 @@ import gleam/result
 import gleam/string
 import gleam/uri
 import server/helper
+import shared
 import wisp.{type Request}
 
 pub type RequestError {
@@ -38,39 +39,8 @@ const max_body_bytes = 1_048_576
 
 const user_agent = "DrippleBot/1.0 (+https://dripple.app)"
 
-@external(erlang, "server_ssrf_ffi", "is_host_public")
-fn is_host_public_ip(host: String) -> Bool
-
-@external(erlang, "server_ssrf_ffi", "http_get")
-fn raw_http_get(
-  url: String,
-  headers: List(#(String, String)),
-  timeout_ms: Int,
-) -> Result(#(Int, List(#(String, String)), BitArray), String)
-
 pub fn is_safe_public_url(raw_url: String) -> Bool {
-  case uri.parse(raw_url) {
-    Ok(parsed) -> {
-      let valid_scheme = case parsed.scheme {
-        Some("http") | Some("https") -> True
-        _ -> False
-      }
-      case valid_scheme, parsed.host {
-        True, Some(host) -> {
-          let lowered = string.lowercase(host)
-          let blocked_name =
-            lowered == ""
-            || lowered == "localhost"
-            || string.ends_with(lowered, ".localhost")
-            || string.ends_with(lowered, ".local")
-            || string.ends_with(lowered, ".internal")
-          !blocked_name && is_host_public_ip(lowered)
-        }
-        _, _ -> False
-      }
-    }
-    Error(_) -> False
-  }
+  shared.is_previewable_url(raw_url)
 }
 
 pub fn fetch_safe_html(
@@ -97,17 +67,27 @@ fn fetch_safe_with_redirects(
         False -> "application/json,text/plain;q=0.9,*/*;q=0.1"
       }
 
-      let headers = [
-        #("user-agent", user_agent),
-        #("accept", accept),
-      ]
-
-      use #(status, resp_headers, resp_body) <- result.try(
-        raw_http_get(url, headers, fetch_timeout_ms)
-        |> result.map_error(FetchFailed),
+      use req <- result.try(
+        request.to(url)
+        |> result.replace_error(UnsafeOrInvalidUrl),
       )
 
-      let res = response.Response(status:, headers: resp_headers, body: resp_body)
+      let req =
+        req
+        |> request.set_method(http.Get)
+        |> request.set_header("user-agent", user_agent)
+        |> request.set_header("accept", accept)
+        |> request.set_body(<<>>)
+
+      use res <- result.try(
+        httpc.configure()
+        |> httpc.follow_redirects(False)
+        |> httpc.timeout(fetch_timeout_ms)
+        |> httpc.dispatch_bits(req)
+        |> result.map_error(fn(err) {
+          FetchFailed(helper.httpc_error_to_string(err))
+        }),
+      )
 
       case res.status {
         301 | 302 | 303 | 307 | 308 -> {

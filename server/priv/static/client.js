@@ -654,6 +654,14 @@ function unwrap(option, default$) {
     return default$;
   }
 }
+function map(option, fun) {
+  if (option instanceof Some) {
+    let x = option[0];
+    return new Some(fun(x));
+  } else {
+    return option;
+  }
+}
 
 // build/dev/javascript/gleam_stdlib/gleam/dict.mjs
 function keys(dict) {
@@ -768,6 +776,14 @@ function drop_start(string2, num_graphemes) {
     return string_byte_slice(string2, prefix_size, byte_size(string2) - prefix_size);
   }
 }
+function drop_end(string2, num_graphemes) {
+  let $ = num_graphemes <= 0;
+  if ($) {
+    return string2;
+  } else {
+    return slice(string2, 0, string_length(string2) - num_graphemes);
+  }
+}
 function split2(x, substring) {
   if (substring === "") {
     return graphemes(x);
@@ -775,7 +791,7 @@ function split2(x, substring) {
     let _pipe = x;
     let _pipe$1 = identity(_pipe);
     let _pipe$2 = split(_pipe$1, substring);
-    return map2(_pipe$2, identity);
+    return map3(_pipe$2, identity);
   }
 }
 function concat_loop(loop$strings, loop$accumulator) {
@@ -876,7 +892,7 @@ function run_dynamic_function(data2, name, f) {
 function decode_float(data2) {
   return run_dynamic_function(data2, "Float", float);
 }
-function map3(decoder, transformer) {
+function map4(decoder, transformer) {
   return new Decoder((d) => {
     let $ = decoder.function(d);
     let data2 = $[0];
@@ -928,10 +944,10 @@ function one_of(first, alternatives) {
 function path_segment_to_string(key) {
   let decoder = one_of(string3, prepend((() => {
     let _pipe = int2;
-    return map3(_pipe, to_string);
+    return map4(_pipe, to_string);
   })(), prepend((() => {
     let _pipe = float2;
-    return map3(_pipe, float_to_string);
+    return map4(_pipe, float_to_string);
   })(), List$Empty$const)));
   let $ = run(key, decoder);
   if ($ instanceof Ok2) {
@@ -942,12 +958,12 @@ function path_segment_to_string(key) {
   }
 }
 function push_path(layer, path) {
-  let path$1 = map2(path, (key) => {
+  let path$1 = map3(path, (key) => {
     let _pipe = key;
     let _pipe$1 = identity(_pipe);
     return path_segment_to_string(_pipe$1);
   });
-  let errors = map2(layer[1], (error) => {
+  let errors = map3(layer[1], (error) => {
     return new DecodeError(error.expected, error.found, append2(path$1, error.path));
   });
   return [layer[0], errors];
@@ -1360,10 +1376,10 @@ class Inspector {
     const head = name === "Object" ? "" : name + " ";
     return `//js(${head}{${body}})`;
   }
-  #dict(map4) {
+  #dict(map5) {
     let body = "dict.from_list([";
     let first = true;
-    body = fold(map4, body, (body2, key, value) => {
+    body = fold(map5, body, (body2, key, value) => {
       if (!first)
         body2 = body2 + ", ";
       first = false;
@@ -1687,7 +1703,7 @@ function map_loop(loop$list, loop$fun, loop$acc) {
     }
   }
 }
-function map2(list3, fun) {
+function map3(list3, fun) {
   return map_loop(list3, fun, List$Empty$const);
 }
 function append_loop(loop$first, loop$second) {
@@ -1728,7 +1744,7 @@ function flatten(lists) {
   return flatten_loop(lists, List$Empty$const);
 }
 function flat_map(list3, fun) {
-  return flatten(map2(list3, fun));
+  return flatten(map3(list3, fun));
 }
 function fold2(loop$list, loop$initial, loop$fun) {
   while (true) {
@@ -1780,6 +1796,25 @@ function find_map(loop$list, loop$fun) {
       } else {
         loop$list = rest$1;
         loop$fun = fun;
+      }
+    }
+  }
+}
+function all(loop$list, loop$predicate) {
+  while (true) {
+    let list3 = loop$list;
+    let predicate = loop$predicate;
+    if (list3 instanceof Empty) {
+      return true;
+    } else {
+      let first$1 = list3.head;
+      let rest$1 = list3.tail;
+      let $ = predicate(first$1);
+      if ($) {
+        loop$list = rest$1;
+        loop$predicate = predicate;
+      } else {
+        return $;
       }
     }
   }
@@ -2223,7 +2258,7 @@ function chunk(list3, f) {
 }
 
 // build/dev/javascript/gleam_stdlib/gleam/result.mjs
-function map4(result, fun) {
+function map5(result, fun) {
   if (result instanceof Ok2) {
     let x = result[0];
     return new Ok2(fun(x));
@@ -2599,7 +2634,7 @@ function preprocessed_array(from2) {
 }
 function array2(entries, inner_type) {
   let _pipe = entries;
-  let _pipe$1 = map2(_pipe, inner_type);
+  let _pipe$1 = map3(_pipe, inner_type);
   return preprocessed_array(_pipe$1);
 }
 
@@ -3596,11 +3631,11 @@ function do_comap_actions(actions, f) {
   }, actions.emit, (selector) => {
     return do_comap_select(actions, selector, f);
   }, actions.root, actions.provide, (name2, decoder) => {
-    return actions.subscribe(name2, map3(decoder, f));
+    return actions.subscribe(name2, map4(decoder, f));
   }, actions.unsubscribe);
 }
 function do_map(effects, f) {
-  return map2(effects, (effect) => {
+  return map3(effects, (effect) => {
     return (actions) => {
       return effect(do_comap_actions(actions, f));
     };
@@ -4664,7 +4699,7 @@ function get_handler(loop$events, loop$path, loop$mapper) {
         let $1 = has_key(events2.handlers, key);
         if ($1) {
           let handler = get2(events2.handlers, key);
-          return new Ok2(map3(handler, (handler2) => {
+          return new Ok2(map4(handler, (handler2) => {
             return new Handler(handler2.prevent_default, handler2.stop_propagation, identity3(mapper)(handler2.message));
           }));
         } else {
@@ -7272,7 +7307,7 @@ function emit2(event4, data2) {
   return event2(event4, data2);
 }
 function on2(name2, handler) {
-  return event(name2, map3(handler, (message) => {
+  return event(name2, map4(handler, (message) => {
     return new Handler(false, false, message);
   }), empty_list, never, never, 0, 0);
 }
@@ -7293,11 +7328,11 @@ function on_input(message) {
 }
 function formdata_decoder() {
   let string_value_decoder = field(0, string3, (key) => {
-    return field(1, one_of(map3(string3, (var0) => {
+    return field(1, one_of(map4(string3, (var0) => {
       return new Ok2(var0);
     }), prepend(success(error_nil), List$Empty$const)), (value2) => {
       let _pipe2 = value2;
-      let _pipe$12 = map4(_pipe2, (_capture) => {
+      let _pipe$12 = map5(_pipe2, (_capture) => {
         return new$5(key, _capture);
       });
       return success(_pipe$12);
@@ -7305,7 +7340,7 @@ function formdata_decoder() {
   });
   let _pipe = string_value_decoder;
   let _pipe$1 = list2(_pipe);
-  return map3(_pipe$1, values2);
+  return map4(_pipe$1, values2);
 }
 function on_submit(message) {
   let _pipe = on2("submit", subfield(prepend("detail", prepend("formData", List$Empty$const)), formdata_decoder(), (formdata) => {
@@ -9354,6 +9389,161 @@ function format_day(ts) {
   let value3 = date.year;
   return month_to_string(date.month) + " " + to_string(date.day) + ", " + to_string(value3);
 }
+function is_ascii_digit(ch) {
+  if (ch === "0") {
+    return true;
+  } else if (ch === "1") {
+    return true;
+  } else if (ch === "2") {
+    return true;
+  } else if (ch === "3") {
+    return true;
+  } else if (ch === "4") {
+    return true;
+  } else if (ch === "5") {
+    return true;
+  } else if (ch === "6") {
+    return true;
+  } else if (ch === "7") {
+    return true;
+  } else if (ch === "8") {
+    return true;
+  } else if (ch === "9") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function all_chars_match(value3, pred) {
+  let _pipe = value3;
+  let _pipe$1 = graphemes(_pipe);
+  return all(_pipe$1, pred);
+}
+function is_hex_digit(ch) {
+  if (ch === "0") {
+    return true;
+  } else if (ch === "1") {
+    return true;
+  } else if (ch === "2") {
+    return true;
+  } else if (ch === "3") {
+    return true;
+  } else if (ch === "4") {
+    return true;
+  } else if (ch === "5") {
+    return true;
+  } else if (ch === "6") {
+    return true;
+  } else if (ch === "7") {
+    return true;
+  } else if (ch === "8") {
+    return true;
+  } else if (ch === "9") {
+    return true;
+  } else if (ch === "a") {
+    return true;
+  } else if (ch === "b") {
+    return true;
+  } else if (ch === "c") {
+    return true;
+  } else if (ch === "d") {
+    return true;
+  } else if (ch === "e") {
+    return true;
+  } else if (ch === "f") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function is_numeric_ip_label(label2) {
+  if (label2 === "") {
+    return false;
+  } else {
+    let $ = starts_with(label2, "0x");
+    if ($) {
+      let hex_part = drop_start(label2, 2);
+      return hex_part !== "" && all_chars_match(hex_part, is_hex_digit);
+    } else {
+      return all_chars_match(label2, is_ascii_digit);
+    }
+  }
+}
+function trim_trailing_dots(loop$value) {
+  while (true) {
+    let value3 = loop$value;
+    let $ = ends_with(value3, ".");
+    if ($) {
+      loop$value = drop_end(value3, 1);
+    } else {
+      return value3;
+    }
+  }
+}
+function is_ip_host(host) {
+  let _block;
+  let _pipe = host;
+  let _pipe$1 = trim(_pipe);
+  let _pipe$2 = lowercase(_pipe$1);
+  _block = trim_trailing_dots(_pipe$2);
+  let normalized = _block;
+  if (normalized === "") {
+    return false;
+  } else {
+    let $ = starts_with(normalized, "[") || ends_with(normalized, "]") || contains_string(normalized, ":");
+    if ($) {
+      return $;
+    } else {
+      let labels = split2(normalized, ".");
+      if (labels instanceof Empty) {
+        return false;
+      } else {
+        return all(labels, is_numeric_ip_label);
+      }
+    }
+  }
+}
+function is_previewable_url(raw_url) {
+  let $ = parse3(trim(raw_url));
+  if ($ instanceof Ok2) {
+    let parsed = $[0];
+    let _block;
+    let $1 = parsed.scheme;
+    if ($1 instanceof Some) {
+      let scheme = $1[0];
+      let $22 = lowercase(scheme);
+      if ($22 === "http") {
+        _block = true;
+      } else if ($22 === "https") {
+        _block = true;
+      } else {
+        _block = false;
+      }
+    } else {
+      _block = false;
+    }
+    let valid_scheme = _block;
+    let $2 = parsed.host;
+    if (valid_scheme && $2 instanceof Some) {
+      let host = $2[0];
+      let _block$1;
+      let _pipe = host;
+      let _pipe$1 = lowercase(_pipe);
+      _block$1 = trim_trailing_dots(_pipe$1);
+      let normalized = _block$1;
+      let blocked_name = normalized === "" || normalized === "localhost" || ends_with(normalized, ".localhost") || ends_with(normalized, ".local") || ends_with(normalized, ".internal");
+      let labels = split2(normalized, ".");
+      let has_valid_domain_shape = contains_string(normalized, ".") && all(labels, (label2) => {
+        return label2 !== "";
+      });
+      return !blocked_name && has_valid_domain_shape && !is_ip_host(normalized);
+    } else {
+      return false;
+    }
+  } else {
+    return false;
+  }
+}
 function drop_trailing_punct(loop$reversed) {
   while (true) {
     let reversed = loop$reversed;
@@ -9444,23 +9634,9 @@ function extract_first_url(text4) {
     let _pipe$7 = trim_leading_wrappers(_pipe$62);
     _block = trim_trailing_punctuation(_pipe$7);
     let candidate = _block;
-    let lowered = lowercase(candidate);
-    let $ = starts_with(lowered, "http://") || starts_with(lowered, "https://");
+    let $ = is_previewable_url(candidate);
     if ($) {
-      let _block$1;
-      let $1 = starts_with(lowered, "https://");
-      if ($1) {
-        _block$1 = drop_start(candidate, 8);
-      } else {
-        _block$1 = drop_start(candidate, 7);
-      }
-      let after_scheme = _block$1;
-      let $2 = trim(after_scheme);
-      if ($2 === "") {
-        return new Error2(undefined);
-      } else {
-        return new Ok2(candidate);
-      }
+      return new Ok2(candidate);
     } else {
       return new Error2(undefined);
     }
@@ -9569,6 +9745,236 @@ function apply_theme(theme) {
     window.localStorage.setItem(THEME_STORAGE_KEY, normalized);
   } catch (_) {}
   set_document_theme(normalized);
+}
+
+// build/dev/javascript/client/client/api.mjs
+class Login extends CustomType {
+  constructor(token, user) {
+    super();
+    this.token = token;
+    this.user = user;
+  }
+}
+function login_decoder() {
+  return field("token", string3, (token) => {
+    return field("user", auth_user_decoder(), (user) => {
+      return success(new Login(token, user));
+    });
+  });
+}
+function get_optional_auth_user(on_response) {
+  let url = "/v1/session";
+  let decoder = field("user", auth_user_decoder(), (user) => {
+    return success(user);
+  });
+  let handler = expect_json(decoder, on_response);
+  return get4(url, handler);
+}
+function get_auth_user(on_response) {
+  let url = "/v1/me";
+  let decoder = field("user", auth_user_decoder(), (user) => {
+    return success(user);
+  });
+  let handler = expect_json(decoder, on_response);
+  return get4(url, handler);
+}
+function login(email, password, on_response) {
+  let url = "/v1/tokens";
+  let handler = expect_json(login_decoder(), on_response);
+  let body2 = object2(prepend(["email", string4(email)], prepend(["password", string4(password)], List$Empty$const)));
+  return post(url, body2, handler);
+}
+function register(username, email, password, on_response) {
+  let url = "/v1/register";
+  let handler = expect_ok_response(on_response);
+  let body2 = object2(prepend(["username", string4(username)], prepend(["email", string4(email)], prepend(["password", string4(password)], List$Empty$const))));
+  return post(url, body2, handler);
+}
+function activate_user(token, on_response) {
+  let url = "/v1/activate?token=" + token;
+  let handler = expect_ok_response(on_response);
+  return post(url, null$(), handler);
+}
+function logout(on_response) {
+  let url = "/v1/tokens";
+  let handler = expect_ok_response(on_response);
+  return delete$2(url, null$(), handler);
+}
+function fetch_posts(page, on_response) {
+  let url = "/v1/posts?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
+  let handler = expect_json(paginated_posts_decoder(), on_response);
+  return get4(url, handler);
+}
+function save_post(title4, body2, file, on_response) {
+  return from2((dispatch2) => {
+    let _block;
+    if (file instanceof Some) {
+      let file$1 = file[0];
+      _block = submit_post_with_image(title4, body2, file$1);
+    } else {
+      _block = submit_post_without_image(title4, body2);
+    }
+    let req = _block;
+    let _pipe = req;
+    let _pipe$1 = map_promise(_pipe, on_response);
+    tap(_pipe$1, dispatch2);
+    return;
+  });
+}
+function repost(title4, body2, image_url, on_response) {
+  let url = "/v1/posts";
+  let body$1 = object2(prepend(["title", nullable(title4, string4)], prepend(["body", string4(body2)], prepend(["image_url", nullable(image_url, string4)], List$Empty$const))));
+  return post(url, body$1, expect_ok_response(on_response));
+}
+function delete_post(id2, on_response) {
+  let url = "/v1/posts/" + id2;
+  let handler = expect_ok_response(on_response);
+  return delete$2(url, null$(), handler);
+}
+function fetch_link_preview(link, on_response) {
+  let url = "/v1/link-preview";
+  let body2 = object2(prepend(["url", string4(trim(link))], List$Empty$const));
+  let decoder = field("preview", link_preview_decoder(), (preview) => {
+    return success(preview);
+  });
+  return post(url, body2, expect_json(decoder, on_response));
+}
+function fetch_profile(username, page, on_response) {
+  let url = "/v1/users/" + percent_encode(username) + "?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
+  let handler = expect_json(user_profile_decoder(), on_response);
+  return get4(url, handler);
+}
+function fetch_auth_user_profile(page, on_response) {
+  let url = "/v1/me/posts?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
+  let handler = expect_json(user_profile_decoder(), on_response);
+  return get4(url, handler);
+}
+function update_bio(bio, on_response) {
+  let url = "/v1/me/bio";
+  let body2 = object2(prepend(["bio", string4(bio)], List$Empty$const));
+  let handler = expect_json(bio_decoder(), on_response);
+  return patch(url, body2, handler);
+}
+function search_users(query, on_response) {
+  let url = "/v1/users?q=" + percent_encode(query) + "&limit=10";
+  let handler = expect_json(user_search_results_decoder(), on_response);
+  return get4(url, handler);
+}
+function fetch_followed_users(on_response) {
+  let url = "/v1/follows";
+  let decoder = field("followed_users", list2(string3), (followed_users) => {
+    return success(followed_users);
+  });
+  let handler = expect_json(decoder, on_response);
+  return get4(url, handler);
+}
+function follow_user(username, on_response) {
+  let url = "/v1/users/" + percent_encode(username) + "/followers";
+  let handler = expect_ok_response(on_response);
+  return post(url, null$(), handler);
+}
+function unfollow_user(username, on_response) {
+  let url = "/v1/users/" + percent_encode(username) + "/followers";
+  let handler = expect_ok_response(on_response);
+  return delete$2(url, null$(), handler);
+}
+function fetch_bookmarks(page, on_response) {
+  let url = "/v1/bookmarks?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
+  let handler = expect_json(paginated_bookmarks_decoder(), on_response);
+  return get4(url, handler);
+}
+function fetch_bookmarked_post_ids(on_response) {
+  let url = "/v1/me/bookmarks/ids";
+  let handler = expect_json(bookmarked_post_ids_decoder(), on_response);
+  return get4(url, handler);
+}
+function bookmark_post(post_id, on_response) {
+  let url = "/v1/posts/" + to_string(post_id) + "/bookmark";
+  let handler = expect_ok_response(on_response);
+  return post(url, null$(), handler);
+}
+function unbookmark_post(post_id, on_response) {
+  let url = "/v1/posts/" + to_string(post_id) + "/bookmark";
+  let handler = expect_ok_response(on_response);
+  return delete$2(url, null$(), handler);
+}
+function report_user(reportee, reason, on_response) {
+  let url = "/v1/reports";
+  let body2 = object2(prepend(["reportee", string4(reportee)], prepend(["reason", string4(reason)], List$Empty$const)));
+  let handler = expect_ok_response(on_response);
+  return post(url, body2, handler);
+}
+function fetch_reported_users(on_response) {
+  let url = "/v1/me/reports";
+  let decoder = field("reported_users", list2(string3), (reported_users) => {
+    return success(reported_users);
+  });
+  let handler = expect_json(decoder, on_response);
+  return get4(url, handler);
+}
+function fetch_pending_reports(on_response) {
+  let url = "/v1/reports";
+  let decoder = field("reports", list2(report_decoder()), (reports) => {
+    return success(reports);
+  });
+  let handler = expect_json(decoder, on_response);
+  return get4(url, handler);
+}
+function ban_user(reportee, on_response) {
+  let url = "/v1/bans";
+  let body2 = object2(prepend(["reportee", string4(reportee)], List$Empty$const));
+  let handler = expect_ok_response(on_response);
+  return post(url, body2, handler);
+}
+function mute_user(reportee, on_response) {
+  let url = "/v1/mutes";
+  let body2 = object2(prepend(["reportee", string4(reportee)], List$Empty$const));
+  let handler = expect_ok_response(on_response);
+  return post(url, body2, handler);
+}
+function dismiss_report(id2, on_response) {
+  let url = "/v1/reports";
+  let body2 = object2(prepend(["id", int3(id2)], prepend(["status", string4("dismissed")], List$Empty$const)));
+  let handler = expect_ok_response(on_response);
+  return patch(url, body2, handler);
+}
+function fetch_conversations(on_response) {
+  let url = "/v1/conversations";
+  let handler = expect_json(conversations_decoder(), on_response);
+  return get4(url, handler);
+}
+function fetch_conversation_messages(conversation_id, on_response) {
+  let url = "/v1/conversations/" + to_string(conversation_id) + "/messages?page=1&limit=50";
+  let handler = expect_json(direct_messages_decoder(), on_response);
+  return get4(url, handler);
+}
+function mark_conversation_read(conversation_id, on_response) {
+  let url = "/v1/conversations/" + to_string(conversation_id) + "/read";
+  let handler = expect_ok_response(on_response);
+  return post(url, null$(), handler);
+}
+function error_to_string(err) {
+  if (err instanceof BadBody) {
+    return "bad body";
+  } else if (err instanceof BadUrl) {
+    let url = err[0];
+    return "bad url: " + url;
+  } else if (err instanceof HttpError) {
+    let res = err[0];
+    let $ = parse2(res.body, decode_error_response());
+    if ($ instanceof Ok2) {
+      let err$1 = $[0];
+      return err$1;
+    } else {
+      return "failed decoding error";
+    }
+  } else if (err instanceof JsonError) {
+    return "json error";
+  } else if (err instanceof NetworkError2) {
+    return "network error";
+  } else {
+    return "unhandled response";
+  }
 }
 // build/dev/javascript/formal/formal/form.mjs
 class Form extends CustomType {
@@ -9866,7 +10272,7 @@ function field_error_messages(form2, name2) {
   let _pipe = form2.errors;
   let _pipe$1 = key_filter(_pipe, name2);
   return flat_map(_pipe$1, (_capture) => {
-    return map2(_capture, form2.translator);
+    return map3(_capture, form2.translator);
   });
 }
 
@@ -9960,9 +10366,9 @@ var Route$Home$const = new Home;
 class CreatePost extends CustomType {
 }
 var Route$CreatePost$const = new CreatePost;
-class Login extends CustomType {
+class Login2 extends CustomType {
 }
-var Route$Login$const = new Login;
+var Route$Login$const = new Login2;
 class Register extends CustomType {
 }
 var Route$Register$const = new Register;
@@ -10401,7 +10807,7 @@ function navbar_user_search(model) {
             return p(prepend(class$("px-4 py-3 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Searching..."), List$Empty$const));
           } else {
             let results = $1;
-            return ul(prepend(class$("divide-y divide-dripple-border/60 max-h-80 overflow-y-auto"), List$Empty$const), map2(results, (user) => {
+            return ul(prepend(class$("divide-y divide-dripple-border/60 max-h-80 overflow-y-auto"), List$Empty$const), map3(results, (user) => {
               return search_result_row(user, contains(model.pending_usernames, user.username), true);
             }));
           }
@@ -10409,7 +10815,7 @@ function navbar_user_search(model) {
           return p(prepend(class$("px-4 py-3 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("No users found"), List$Empty$const));
         } else {
           let results = $1;
-          return ul(prepend(class$("divide-y divide-dripple-border/60 max-h-80 overflow-y-auto"), List$Empty$const), map2(results, (user) => {
+          return ul(prepend(class$("divide-y divide-dripple-border/60 max-h-80 overflow-y-auto"), List$Empty$const), map3(results, (user) => {
             return search_result_row(user, contains(model.pending_usernames, user.username), true);
           }));
         }
@@ -10774,11 +11180,24 @@ function post_content_view(post2) {
   let $ = post2.link;
   if ($ instanceof Some) {
     let link = $[0];
-    _block = trimmed_body === link;
+    let $1 = is_previewable_url(link);
+    if ($1) {
+      _block = new Some(link);
+    } else {
+      _block = Option$None$const;
+    }
   } else {
-    _block = false;
+    _block = $;
   }
-  let body_is_only_link = _block;
+  let previewable_link = _block;
+  let _block$1;
+  if (previewable_link instanceof Some) {
+    let link = previewable_link[0];
+    _block$1 = trimmed_body === link;
+  } else {
+    _block$1 = false;
+  }
+  let body_is_only_link = _block$1;
   let show_body = trimmed_body !== "" && !(body_is_only_link && is_some(post2.preview));
   return div(prepend(class$("space-y-3"), List$Empty$const), prepend((() => {
     let $1 = post2.title;
@@ -10803,9 +11222,8 @@ function post_content_view(post2) {
       return none3();
     }
   })(), prepend((() => {
-    let $1 = post2.link;
-    if ($1 instanceof Some) {
-      let link = $1[0];
+    if (previewable_link instanceof Some) {
+      let link = previewable_link[0];
       return link_preview_card(link, post2.preview);
     } else {
       return none3();
@@ -10823,15 +11241,15 @@ function group_post_by_date(posts) {
   let _pipe$2 = chunk(_pipe$1, (post2) => {
     return day_key(post2.created_at);
   });
-  return map2(_pipe$2, (group2) => {
+  return map3(_pipe$2, (group2) => {
     let first;
     if (group2 instanceof Empty) {
-      throw makeError("let_assert", FILEPATH, "client/component", 1104, "group_post_by_date", "Pattern match failed, no pattern matched the value.", {
+      throw makeError("let_assert", FILEPATH, "client/component", 1112, "group_post_by_date", "Pattern match failed, no pattern matched the value.", {
         value: group2,
-        start: 32281,
-        end: 32311,
-        pattern_start: 32292,
-        pattern_end: 32303
+        start: 32478,
+        end: 32508,
+        pattern_start: 32489,
+        pattern_end: 32500
       });
     } else {
       first = group2.head;
@@ -10845,11 +11263,11 @@ function post_list_view_with_empty_message(user, posts, model, empty_message) {
       return p(prepend(class$("mt-6 text-dripple-muted"), List$Empty$const), prepend(text3(empty_message), List$Empty$const));
     } else {
       let groups = group_post_by_date(posts);
-      return ul(List$Empty$const, map2(groups, (group2) => {
+      return ul(List$Empty$const, map3(groups, (group2) => {
         let day_key$1 = group2[0];
         let posts$1 = group2[1];
         let ts = from_unix_seconds(day_key$1 * 86400);
-        return li(prepend(class$("mt-8"), List$Empty$const), prepend(p(prepend(class$("text-xs font-semibold uppercase tracking-wider text-dripple-link mb-2"), List$Empty$const), prepend(text3(format_day(ts)), List$Empty$const)), prepend(ul(prepend(class$("space-y-4"), List$Empty$const), map2(posts$1, (post2) => {
+        return li(prepend(class$("mt-8"), List$Empty$const), prepend(p(prepend(class$("text-xs font-semibold uppercase tracking-wider text-dripple-link mb-2"), List$Empty$const), prepend(text3(format_day(ts)), List$Empty$const)), prepend(ul(prepend(class$("space-y-4"), List$Empty$const), map3(posts$1, (post2) => {
           return li(prepend(class$("bg-dripple-surface border border-dripple-border rounded-xl p-4"), List$Empty$const), prepend((() => {
             if (user instanceof Some) {
               let user$1 = user[0];
@@ -10879,7 +11297,7 @@ function field_input(form2, kind, name2, label2, extra_attrs) {
     } else {
       return aria_invalid("true");
     }
-  })(), extra_attrs)))))), map2(errors, (msg) => {
+  })(), extra_attrs)))))), map3(errors, (msg) => {
     return p(prepend(class$("mt-1 text-sm text-dripple-warning"), List$Empty$const), prepend(text3(msg), List$Empty$const));
   }))));
 }
@@ -10898,7 +11316,7 @@ function report_modal(reportee) {
     let _pipe$2 = run2(_pipe$1);
     return new UserSubmittedReportForm(_pipe$2);
   };
-  return div(prepend(class$("bg-black/60 fixed inset-0 z-50 flex items-center justify-center p-4"), List$Empty$const), prepend(div(prepend(class$("w-full max-w-md p-6 sm:p-8 bg-dripple-surface rounded-xl border border-dripple-border shadow-xl"), List$Empty$const), prepend(h2(prepend(class$("text-xl font-semibold text-dripple-text"), List$Empty$const), prepend(text3("Report Profile"), List$Empty$const)), prepend(form(prepend(on_submit(submitted), prepend(class$("mt-4 flex flex-col gap-4"), List$Empty$const)), prepend(input(prepend(value(reportee), prepend(type_("hidden"), prepend(name("reportee"), List$Empty$const)))), prepend(fragment2(map2(report_reason, (reason) => {
+  return div(prepend(class$("bg-black/60 fixed inset-0 z-50 flex items-center justify-center p-4"), List$Empty$const), prepend(div(prepend(class$("w-full max-w-md p-6 sm:p-8 bg-dripple-surface rounded-xl border border-dripple-border shadow-xl"), List$Empty$const), prepend(h2(prepend(class$("text-xl font-semibold text-dripple-text"), List$Empty$const), prepend(text3("Report Profile"), List$Empty$const)), prepend(form(prepend(on_submit(submitted), prepend(class$("mt-4 flex flex-col gap-4"), List$Empty$const)), prepend(input(prepend(value(reportee), prepend(type_("hidden"), prepend(name("reportee"), List$Empty$const)))), prepend(fragment2(map3(report_reason, (reason) => {
     return div(prepend(class$("flex items-center gap-2"), List$Empty$const), prepend(input(prepend(class$(radio_input_class), prepend(type_("radio"), prepend(name("reason"), prepend(value(reason), List$Empty$const))))), prepend(label(prepend(for$(reason), List$Empty$const), prepend(text3(reason), List$Empty$const)), List$Empty$const)));
   })), prepend(div(prepend(class$("flex gap-4"), List$Empty$const), prepend(button(prepend(on_click(ReportMessage$UserClickedCancel$const), prepend(dripple_button_secondary(), List$Empty$const)), prepend(text3("Cancel"), List$Empty$const)), prepend(button(prepend(type_("submit"), prepend(dripple_button(), List$Empty$const)), prepend(text3("Submit"), List$Empty$const)), List$Empty$const))), List$Empty$const)))), List$Empty$const))), List$Empty$const));
 }
@@ -11042,7 +11460,7 @@ function pagination_view(pagination, loading, on_page_change) {
     let has_next = pagination.page < pagination.total_pages;
     let display_total = max(pagination.total_pages, 1);
     let items = page_numbers(pagination.page, display_total);
-    return nav(prepend(attribute2("aria-label", "Pagination"), prepend(class$("flex flex-col items-center gap-3 mt-8 mb-6 pt-4 border-t border-dripple-border/60"), List$Empty$const)), prepend(div(prepend(class$("flex flex-wrap items-center justify-center gap-2"), List$Empty$const), prepend(button(prepend(type_("button"), prepend(disabled(!has_prev || loading), prepend(on_click(on_page_change(pagination.page - 1)), prepend(class$("px-3 py-1.5 rounded-lg text-sm font-medium bg-dripple-surface border border-dripple-border text-dripple-text hover:border-dripple-accent hover:text-dripple-accent transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-dripple-border disabled:hover:text-dripple-text"), List$Empty$const)))), prepend(text3("Previous"), List$Empty$const)), append2(map2(items, (item) => {
+    return nav(prepend(attribute2("aria-label", "Pagination"), prepend(class$("flex flex-col items-center gap-3 mt-8 mb-6 pt-4 border-t border-dripple-border/60"), List$Empty$const)), prepend(div(prepend(class$("flex flex-wrap items-center justify-center gap-2"), List$Empty$const), prepend(button(prepend(type_("button"), prepend(disabled(!has_prev || loading), prepend(on_click(on_page_change(pagination.page - 1)), prepend(class$("px-3 py-1.5 rounded-lg text-sm font-medium bg-dripple-surface border border-dripple-border text-dripple-text hover:border-dripple-accent hover:text-dripple-accent transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-dripple-border disabled:hover:text-dripple-text"), List$Empty$const)))), prepend(text3("Previous"), List$Empty$const)), append2(map3(items, (item) => {
       if (item instanceof PageNumber) {
         let n = item[0];
         let is_current = n === pagination.page;
@@ -11088,7 +11506,7 @@ function inline_user_search(model) {
             return p(prepend(class$("px-4 py-3 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Searching..."), List$Empty$const));
           } else {
             let results = $1;
-            return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map2(results, (user) => {
+            return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map3(results, (user) => {
               return search_result_row(user, contains(model.pending_usernames, user.username), false);
             }));
           }
@@ -11096,7 +11514,7 @@ function inline_user_search(model) {
           return p(prepend(class$("px-4 py-3 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("No users found"), List$Empty$const));
         } else {
           let results = $1;
-          return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map2(results, (user) => {
+          return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map3(results, (user) => {
             return search_result_row(user, contains(model.pending_usernames, user.username), false);
           }));
         }
@@ -11125,13 +11543,6 @@ class Model2 extends CustomType {
     super();
     this.token = token;
   }
-}
-function activate_user(token) {
-  let url = "/v1/activate?token=" + token;
-  let handler = expect_ok_response((var0) => {
-    return new ServerActivatedUser(var0);
-  });
-  return post(url, null$(), handler);
 }
 function view2(model) {
   let $ = model.token;
@@ -11168,7 +11579,7 @@ class UserClickedPage extends CustomType {
 }
 function view3(model) {
   return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0"), List$Empty$const), prepend(h1(prepend(class$("text-xl font-bold text-dripple-text mt-4 mb-2"), List$Empty$const), prepend(text3("Bookmarks"), List$Empty$const)), prepend((() => {
-    let _pipe = post_list_view_with_empty_message(model.auth_user, map2(model.bookmarks, (post2) => {
+    let _pipe = post_list_view_with_empty_message(model.auth_user, map3(model.bookmarks, (post2) => {
       return bookmarked_post_to_display_post(post2);
     }), model.post_action, "You haven't bookmarked any posts yet.");
     return map10(_pipe, (var0) => {
@@ -11289,41 +11700,6 @@ function is_supported_image_file(name2, mime_type) {
     return false;
   }
 }
-function repost(post2) {
-  let url = "/v1/posts";
-  let body2 = object2(prepend(["title", nullable(post2.title, string4)], prepend(["body", string4(post2.body)], prepend(["image_url", nullable(post2.image_url, string4)], List$Empty$const))));
-  return post(url, body2, expect_ok_response((var0) => {
-    return new ServerSavedRepost(var0);
-  }));
-}
-function save_post(title4, body2, image) {
-  return from2((dispatch2) => {
-    let _block;
-    if (image instanceof Some) {
-      let img2 = image[0];
-      _block = submit_post_with_image(title4, body2, img2.file);
-    } else {
-      _block = submit_post_without_image(title4, body2);
-    }
-    let req = _block;
-    let _pipe = req;
-    let _pipe$1 = map_promise(_pipe, (var0) => {
-      return new ServerSavedPost(var0);
-    });
-    tap(_pipe$1, dispatch2);
-    return;
-  });
-}
-function fetch_preview(link) {
-  let url = "/v1/link-preview";
-  let body2 = object2(prepend(["url", string4(trim(link))], List$Empty$const));
-  let decoder = field("preview", link_preview_decoder(), (preview) => {
-    return success(preview);
-  });
-  return post(url, body2, expect_json(decoder, (var0) => {
-    return new ServerReturnedPreview(var0);
-  }));
-}
 function preview_section(preview_state) {
   if (preview_state instanceof Idle) {
     return none3();
@@ -11340,7 +11716,7 @@ function preview_section(preview_state) {
 function create_post_view(title_input, body_input, selected_image, image_error, form_error, submitting, preview_state) {
   let detected_url = extract_first_url(body_input);
   let can_submit = !submitting && (trim(body_input) !== "" || is_some(selected_image));
-  let on_file_change = on2("change", map3(dynamic, (ev) => {
+  let on_file_change = on2("change", map4(dynamic, (ev) => {
     return new UserSelectedImage(extract_selected_file(ev));
   }));
   return form(prepend(on_submit((_) => {
@@ -11421,18 +11797,8 @@ class Model4 extends CustomType {
     this.search = search3;
   }
 }
-function fetch_followed_users() {
-  let url = "/v1/follows";
-  let decoder = field("followed_users", list2(string3), (followed_users) => {
-    return success(followed_users);
-  });
-  let handler = expect_json(decoder, (var0) => {
-    return new ServerReturnedFollowedUsers(var0);
-  });
-  return get4(url, handler);
-}
 function user_list_view(usernames) {
-  return fragment2(map2(usernames, (username) => {
+  return fragment2(map3(usernames, (username) => {
     return div(prepend(class$("flex w-full justify-between items-center gap-3 bg-dripple-surface " + "border border-dripple-border rounded-xl px-4 py-3 mb-3"), List$Empty$const), prepend(a(prepend(class$("text-lg sm:text-xl font-medium hover:text-dripple-link transition-colors truncate min-w-0"), prepend(href("/users/" + username), List$Empty$const)), prepend(text3("@" + username), List$Empty$const)), prepend(button(prepend(on_click(new UserClickedUnfollowButton(username)), prepend(dripple_button(), prepend(class$("shrink-0 mt-0"), List$Empty$const))), prepend(text3("Unfollow"), List$Empty$const)), List$Empty$const)));
   }));
 }
@@ -11477,7 +11843,7 @@ class UserClickedPage2 extends CustomType {
 }
 function view6(model) {
   return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0"), List$Empty$const), prepend((() => {
-    let _pipe = post_list_view(model.auth_user, map2(model.posts, (post2) => {
+    let _pipe = post_list_view(model.auth_user, map3(model.posts, (post2) => {
       return followed_post_to_display_post(post2);
     }), model.post_action);
     return map10(_pipe, (var0) => {
@@ -11519,13 +11885,6 @@ class ServerReturnedLoginInfo extends CustomType {
     this[0] = $0;
   }
 }
-class Login2 extends CustomType {
-  constructor(token, user) {
-    super();
-    this.token = token;
-    this.user = user;
-  }
-}
 function login_form() {
   return new$6(field2("email", (() => {
     let _pipe = parse_email;
@@ -11541,21 +11900,6 @@ function login_form() {
       return success2(new LoginData(email, password));
     });
   }));
-}
-function login_decoder() {
-  return field("token", string3, (token) => {
-    return field("user", auth_user_decoder(), (user) => {
-      return success(new Login2(token, user));
-    });
-  });
-}
-function do_login(login_form2) {
-  let url = "/v1/tokens";
-  let handler = expect_json(login_decoder(), (var0) => {
-    return new ServerReturnedLoginInfo(var0);
-  });
-  let body2 = object2(prepend(["email", string4(login_form2.email)], prepend(["password", string4(login_form2.password)], List$Empty$const)));
-  return post(url, body2, handler);
 }
 function form_view(form2, err) {
   let handle_submit = (values3) => {
@@ -11740,7 +12084,7 @@ function view8(model) {
         return p(prepend(class$("p-4 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Loading conversations..."), List$Empty$const));
       } else {
         let conversations = $3;
-        return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map2(conversations, (conv) => {
+        return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map3(conversations, (conv) => {
           return conversation_item(conv, model.active_conversation_id);
         }));
       }
@@ -11748,7 +12092,7 @@ function view8(model) {
       return p(prepend(class$("p-4 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("No messages yet. Click Message on any post to start a conversation."), List$Empty$const));
     } else {
       let conversations = $3;
-      return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map2(conversations, (conv) => {
+      return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map3(conversations, (conv) => {
         return conversation_item(conv, model.active_conversation_id);
       }));
     }
@@ -11763,7 +12107,7 @@ function view8(model) {
             return prepend(p(prepend(class$("text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Loading messages..."), List$Empty$const)), List$Empty$const);
           } else {
             let messages = $3;
-            return map2(messages, (msg) => {
+            return map3(messages, (msg) => {
               return message_bubble(msg, model.current_user);
             });
           }
@@ -11771,7 +12115,7 @@ function view8(model) {
           return prepend(p(prepend(class$("text-sm text-dripple-muted"), List$Empty$const), prepend(text3("No messages in this conversation yet."), List$Empty$const)), List$Empty$const);
         } else {
           let messages = $3;
-          return map2(messages, (msg) => {
+          return map3(messages, (msg) => {
             return message_bubble(msg, model.current_user);
           });
         }
@@ -11843,21 +12187,6 @@ class ServerUpdatedBio extends CustomType {
     this[0] = $0;
   }
 }
-function fetch_auth_user_profile(page) {
-  let url = "/v1/me/posts?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
-  let handler = expect_json(user_profile_decoder(), (var0) => {
-    return new ServerReturnedAuthUserProfile(var0);
-  });
-  return get4(url, handler);
-}
-function update_bio(bio) {
-  let url = "/v1/me/bio";
-  let body2 = object2(prepend(["bio", string4(bio)], List$Empty$const));
-  let handler = expect_json(bio_decoder(), (var0) => {
-    return new ServerUpdatedBio(var0);
-  });
-  return patch(url, body2, handler);
-}
 function profile_sidebar_view(profile, model) {
   let draft_len = string_length(trim(model.bio_draft));
   let over_limit = draft_len > bio_max_length;
@@ -11915,7 +12244,7 @@ function view9(model) {
   if ($ instanceof Some) {
     let profile = $[0];
     return div(prepend(class$("flex flex-col-reverse lg:flex-row justify-center items-center lg:items-start gap-6 pt-2"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0"), List$Empty$const), prepend((() => {
-      let _pipe = post_list_view(model.current_user, map2(profile.posts, (post2) => {
+      let _pipe = post_list_view(model.current_user, map3(profile.posts, (post2) => {
         return user_post_to_display_post(post2, profile.username, profile.id);
       }), model.post_action);
       return map10(_pipe, (var0) => {
@@ -11980,14 +12309,6 @@ function register_form() {
       });
     });
   }));
-}
-function register(form2) {
-  let url = "/v1/register";
-  let handler = expect_ok_response((var0) => {
-    return new ServerCreatedUser(var0);
-  });
-  let body2 = object2(prepend(["username", string4(form2.username)], prepend(["email", string4(form2.email)], prepend(["password", string4(form2.password)], List$Empty$const))));
-  return post(url, body2, handler);
 }
 function register_view(form2) {
   let input_class = dripple_input() + " mb-3";
@@ -12054,49 +12375,15 @@ class ServerDismissedReport extends CustomType {
     this[0] = $0;
   }
 }
-function fetch_pending_reports() {
-  let url = "/v1/reports";
-  let decoder = field("reports", list2(report_decoder()), (reports) => {
-    return success(reports);
-  });
-  let handler = expect_json(decoder, (var0) => {
-    return new ServerReturnedPendingReports(var0);
-  });
-  return get4(url, handler);
-}
-function ban_user(reportee) {
-  let url = "/v1/bans";
-  let body2 = object2(prepend(["reportee", string4(reportee)], List$Empty$const));
-  let handler = expect_ok_response((var0) => {
-    return new ServerBannedUser(var0);
-  });
-  return post(url, body2, handler);
-}
-function mute_user(reportee) {
-  let url = "/v1/mutes";
-  let body2 = object2(prepend(["reportee", string4(reportee)], List$Empty$const));
-  let handler = expect_ok_response((var0) => {
-    return new ServerMutedUser(var0);
-  });
-  return post(url, body2, handler);
-}
-function dismiss_report(id2) {
-  let url = "/v1/reports";
-  let body2 = object2(prepend(["id", int3(id2)], prepend(["status", string4("dismissed")], List$Empty$const)));
-  let handler = expect_ok_response((var0) => {
-    return new ServerDismissedReport(var0);
-  });
-  return patch(url, body2, handler);
-}
 function view11(model) {
   let $ = model.current_user;
   if ($ instanceof Some) {
     let user = $[0];
-    echo(user.role_level, undefined, "src/client/page/report.gleam", 74);
+    echo(user.role_level, undefined, "src/client/page/report.gleam", 36);
     let $1 = user.role_level >= admin_level;
     if ($1) {
-      echo(model.reports, undefined, "src/client/page/report.gleam", 78);
-      return div(prepend(class$("w-full max-w-5xl mx-auto mt-4 overflow-x-auto rounded-xl border border-dripple-border bg-dripple-surface"), List$Empty$const), prepend(table(prepend(class$("w-full border-collapse text-sm"), List$Empty$const), append2(prepend(tr(prepend(class$("bg-dripple-base/40 text-dripple-link"), List$Empty$const), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reporter"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reportee"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reason"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Status"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Created At"), List$Empty$const)), prepend(th(prepend(class$("border-b border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Action"), List$Empty$const)), List$Empty$const))))))), List$Empty$const), map2(model.reports, (report) => {
+      echo(model.reports, undefined, "src/client/page/report.gleam", 40);
+      return div(prepend(class$("w-full max-w-5xl mx-auto mt-4 overflow-x-auto rounded-xl border border-dripple-border bg-dripple-surface"), List$Empty$const), prepend(table(prepend(class$("w-full border-collapse text-sm"), List$Empty$const), append2(prepend(tr(prepend(class$("bg-dripple-base/40 text-dripple-link"), List$Empty$const), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reporter"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reportee"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reason"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Status"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Created At"), List$Empty$const)), prepend(th(prepend(class$("border-b border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Action"), List$Empty$const)), List$Empty$const))))))), List$Empty$const), map3(model.reports, (report) => {
         return tr(prepend(class$("hover:bg-dripple-surface-hover transition-colors"), List$Empty$const), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3 whitespace-nowrap"), List$Empty$const), prepend(text3(report.reporter), List$Empty$const)), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3 whitespace-nowrap"), List$Empty$const), prepend(text3(report.reportee), List$Empty$const)), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3"), List$Empty$const), prepend(text3(report.reason), List$Empty$const)), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3 whitespace-nowrap"), List$Empty$const), prepend(text3(report.status), List$Empty$const)), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3 text-dripple-muted whitespace-nowrap"), List$Empty$const), prepend(text3((() => {
           let ts = from_unix_seconds(report.created_at);
           let $2 = to_calendar(ts, local_offset());
@@ -12424,7 +12711,7 @@ function theme_card(option_theme, is_active) {
   })(), List$Empty$const))), prepend(p(prepend(class$("text-xs text-dripple-muted leading-relaxed"), List$Empty$const), prepend(text3(description(option_theme)), List$Empty$const)), List$Empty$const))), List$Empty$const)));
 }
 function view12(model) {
-  return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0 mt-2 space-y-6"), List$Empty$const), prepend(div(List$Empty$const, prepend(h1(prepend(class$("text-2xl font-bold text-dripple-text"), List$Empty$const), prepend(text3("Settings"), List$Empty$const)), prepend(p(prepend(class$("mt-1 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Manage your preferences and customize how Dripple looks."), List$Empty$const)), List$Empty$const))), prepend(section(prepend(class$("bg-dripple-surface border border-dripple-border rounded-xl p-5 space-y-4"), List$Empty$const), prepend(div(List$Empty$const, prepend(h2(prepend(class$("text-xs font-semibold uppercase tracking-wider text-dripple-link"), List$Empty$const), prepend(text3("Appearance"), List$Empty$const)), prepend(p(prepend(class$("mt-1 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Choose a color theme. Your selection is saved automatically."), List$Empty$const)), List$Empty$const))), prepend(div(prepend(class$("grid grid-cols-1 sm:grid-cols-2 gap-4"), List$Empty$const), map2(all2(), (option_theme) => {
+  return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0 mt-2 space-y-6"), List$Empty$const), prepend(div(List$Empty$const, prepend(h1(prepend(class$("text-2xl font-bold text-dripple-text"), List$Empty$const), prepend(text3("Settings"), List$Empty$const)), prepend(p(prepend(class$("mt-1 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Manage your preferences and customize how Dripple looks."), List$Empty$const)), List$Empty$const))), prepend(section(prepend(class$("bg-dripple-surface border border-dripple-border rounded-xl p-5 space-y-4"), List$Empty$const), prepend(div(List$Empty$const, prepend(h2(prepend(class$("text-xs font-semibold uppercase tracking-wider text-dripple-link"), List$Empty$const), prepend(text3("Appearance"), List$Empty$const)), prepend(p(prepend(class$("mt-1 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Choose a color theme. Your selection is saved automatically."), List$Empty$const)), List$Empty$const))), prepend(div(prepend(class$("grid grid-cols-1 sm:grid-cols-2 gap-4"), List$Empty$const), map3(all2(), (option_theme) => {
     return theme_card(option_theme, isEqual(model.active_theme, option_theme));
   })), List$Empty$const))), List$Empty$const))), List$Empty$const));
 }
@@ -12475,20 +12762,6 @@ class Model11 extends CustomType {
     this.loading = loading;
   }
 }
-function follow_user(username) {
-  let url = "/v1/users/" + username + "/followers";
-  let handler = expect_ok_response((var0) => {
-    return new ServerCreatedFollower(var0);
-  });
-  return post(url, null$(), handler);
-}
-function unfollow_user(username) {
-  let url = "/v1/users/" + username + "/followers";
-  let handler = expect_ok_response((var0) => {
-    return new ServerDeletedFollower(var0);
-  });
-  return delete$2(url, null$(), handler);
-}
 function profile_list_view(profile, current_user) {
   return div(prepend(class$("w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 " + "bg-dripple-surface border border-dripple-border rounded-xl p-4 " + "lg:bg-transparent lg:border-0 lg:p-0"), List$Empty$const), prepend(div(prepend(class$("flex items-start justify-between gap-4 lg:block"), List$Empty$const), prepend(div(prepend(class$("min-w-0"), List$Empty$const), prepend(p(prepend(class$("font-bold break-words"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-1 lg:mt-2 text-sm text-dripple-muted"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), List$Empty$const))), prepend((() => {
     if (current_user instanceof Some) {
@@ -12526,7 +12799,7 @@ function view13(model) {
         } else {
           return $1;
         }
-      })(), map2(profile.posts, (post2) => {
+      })(), map3(profile.posts, (post2) => {
         return user_post_to_display_post(post2, profile.username, profile.id);
       }), model.post_action);
       return map10(_pipe, (var0) => {
@@ -12618,7 +12891,7 @@ function init3(route) {
     return new Home2(new Model5(Option$None$const, List$Empty$const, pagination_from_total(1, default_page_size, 0), false, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const)));
   } else if (route instanceof CreatePost) {
     return new CreatePost2(init2());
-  } else if (route instanceof Login) {
+  } else if (route instanceof Login2) {
     return new Login3(new Model6(login_form(), Option$None$const));
   } else if (route instanceof Register) {
     return new Register2(new FormPage2(register_form()));
@@ -13026,7 +13299,7 @@ function view_public(model) {
     return none3();
   } else if ($ instanceof CreatePost) {
     return none3();
-  } else if ($ instanceof Login) {
+  } else if ($ instanceof Login2) {
     return public_layout(model, view7((() => {
       let $1 = model.shared_state.page_model;
       if ($1 instanceof Login3) {
@@ -13146,7 +13419,7 @@ function view_logged_in(model) {
     })()), (var0) => {
       return new CreatePostMessage(var0);
     });
-  } else if ($ instanceof Login) {
+  } else if ($ instanceof Login2) {
     return none3();
   } else if ($ instanceof Register) {
     return none3();
@@ -13266,43 +13539,6 @@ function subscriptions(model) {
   } else {
     return none5();
   }
-}
-function rsvp_error_to_string(err) {
-  if (err instanceof BadBody) {
-    return "bad body";
-  } else if (err instanceof BadUrl) {
-    let url = err[0];
-    return "bad url: " + url;
-  } else if (err instanceof HttpError) {
-    let res = err[0];
-    let $ = parse2(res.body, decode_error_response());
-    if ($ instanceof Ok2) {
-      let err$1 = $[0];
-      return err$1;
-    } else {
-      return "failed decoding error";
-    }
-  } else if (err instanceof JsonError) {
-    return "json error";
-  } else if (err instanceof NetworkError2) {
-    return "network error";
-  } else {
-    return "unhandled response";
-  }
-}
-function mark_conversation_read_http(conversation_id) {
-  let url = "/v1/conversations/" + to_string(conversation_id) + "/read";
-  let handler = expect_ok_response((var0) => {
-    return new ServerMarkedConversationRead(var0);
-  });
-  return post(url, null$(), handler);
-}
-function fetch_conversation_messages(conversation_id) {
-  let url = "/v1/conversations/" + to_string(conversation_id) + "/messages?page=1&limit=50";
-  let handler = expect_json(direct_messages_decoder(), (_capture) => {
-    return new ServerReturnedConversationMessages(conversation_id, _capture);
-  });
-  return get4(url, handler);
 }
 function send_ws_event(event4) {
   let _block;
@@ -13424,7 +13660,7 @@ function handle_ws_server_text(logged_in, raw) {
       let is_self = _block;
       let _block$1;
       if (is_self) {
-        _block$1 = map2(logged_in.conversations, (conv) => {
+        _block$1 = map3(logged_in.conversations, (conv) => {
           let $32 = conv.id === conversation_id;
           if ($32) {
             return new ConversationSummary(conv.id, conv.other_user_id, conv.other_username, conv.last_message, 0, conv.updated_at);
@@ -13439,7 +13675,7 @@ function handle_ws_server_text(logged_in, raw) {
       let _block$2;
       let $3 = isEqual(logged_in.active_conversation_id, new Some(conversation_id));
       if ($3) {
-        _block$2 = map2(logged_in.active_messages, (msg) => {
+        _block$2 = map3(logged_in.active_messages, (msg) => {
           let $4 = msg.sender_id !== reader_id && is_none(msg.read_at);
           if ($4) {
             return new DirectMessage(msg.id, msg.conversation_id, msg.sender_id, msg.sender_username, msg.body, msg.post_context, new Some(read_at), msg.created_at);
@@ -13475,13 +13711,6 @@ function handle_ws_server_text(logged_in, raw) {
     return [new LoggedIn(logged_in), none2()];
   }
 }
-function fetch_conversations() {
-  let url = "/v1/conversations";
-  let handler = expect_json(conversations_decoder(), (var0) => {
-    return new ServerReturnedConversations(var0);
-  });
-  return get4(url, handler);
-}
 function set_error(model, error) {
   if (model instanceof LoggedIn) {
     let model$1 = model[0];
@@ -13505,19 +13734,16 @@ function clear_pending_search_user(search3, username) {
 function map_both_searches(logged_in, updater) {
   return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, updater(logged_in.navbar_search), updater(logged_in.following_search), logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error);
 }
-function fetch_posts(page) {
-  let url = "/v1/posts?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
-  let handler = expect_json(paginated_posts_decoder(), (var0) => {
-    return new ServerReturnedPostList(var0);
-  });
-  return get4(url, handler);
-}
 function refresh_after_follow_change(logged_in) {
   let $ = logged_in.shared_state.current_route;
   if ($ instanceof Home) {
-    return fetch_posts(1);
+    return fetch_posts(1, (var0) => {
+      return new ServerReturnedPostList(var0);
+    });
   } else if ($ instanceof Following) {
-    let _pipe = fetch_followed_users();
+    let _pipe = fetch_followed_users((var0) => {
+      return new ServerReturnedFollowedUsers(var0);
+    });
     return map8(_pipe, (var0) => {
       return new FollowingMessage(var0);
     });
@@ -13526,7 +13752,7 @@ function refresh_after_follow_change(logged_in) {
   }
 }
 function update_search_follow_state(search3, username, is_following) {
-  return new UserSearchModel(search3.query, map2(search3.results, (item) => {
+  return new UserSearchModel(search3.query, map3(search3.results, (item) => {
     let $ = item.username === username;
     if ($) {
       return new UserSearchResult(item.id, item.username, is_following);
@@ -13551,20 +13777,6 @@ function get_search_model(logged_in, target3) {
     return logged_in.following_search;
   }
 }
-function search_users(target3, request_id, query) {
-  let url = "/v1/users?q=" + percent_encode(query) + "&limit=10";
-  let handler = expect_json(user_search_results_decoder(), (_capture) => {
-    return new ServerReturnedUserSearch(target3, request_id, _capture);
-  });
-  return get4(url, handler);
-}
-function fetch_bookmarks(page) {
-  let url = "/v1/bookmarks?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
-  let handler = expect_json(paginated_bookmarks_decoder(), (var0) => {
-    return new ServerReturnedBookmarks(var0);
-  });
-  return get4(url, handler);
-}
 function set_loading_posts(model, loading) {
   if (model instanceof LoggedIn) {
     let model$1 = model[0];
@@ -13579,21 +13791,6 @@ function set_loading_posts(model, loading) {
       return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, loading, _record.page_model, _record.error, _record.theme);
     })(), model$1.token));
   }
-}
-function fetch_profile(username, page) {
-  let url = "/v1/users/" + username + "?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
-  let handler = expect_json(user_profile_decoder(), (var0) => {
-    return new ServerReturnedUserProfile(var0);
-  });
-  return get4(url, handler);
-}
-function report_user(reportee, reason) {
-  let url = "/v1/reports";
-  let body2 = object2(prepend(["reportee", string4(reportee)], prepend(["reason", string4(reason)], List$Empty$const)));
-  let handler = expect_ok_response((var0) => {
-    return new ServerCreatedReport(var0);
-  });
-  return post(url, body2, handler);
 }
 function copy_link(dispatch2, link) {
   let _pipe = writeText(link);
@@ -13639,30 +13836,6 @@ function set_user(model, user) {
     }
   })(), List$Empty$const, false, false, "", false, Option$None$const, Option$None$const, "", false, Option$None$const, false, "", false, Option$None$const));
 }
-function fetch_reported_users() {
-  let url = "/v1/me/reports";
-  let decoder = field("reported_users", list2(string3), (reported_users) => {
-    return success(reported_users);
-  });
-  let handler = expect_json(decoder, (var0) => {
-    return new ServerReturnedReportedUsers(var0);
-  });
-  return get4(url, handler);
-}
-function fetch_bookmarked_post_ids() {
-  let url = "/v1/me/bookmarks/ids";
-  let handler = expect_json(bookmarked_post_ids_decoder(), (var0) => {
-    return new ServerReturnedBookmarkedPostIds(var0);
-  });
-  return get4(url, handler);
-}
-function delete_post(id2) {
-  let url = "/v1/posts/" + id2;
-  let handler = expect_ok_response((_capture) => {
-    return new ServerDeletedPost(id2, _capture);
-  });
-  return delete$2(url, null$(), handler);
-}
 function handle_delete_post(model, id2) {
   if (model instanceof LoggedIn) {
     let model$1 = model[0];
@@ -13672,26 +13845,14 @@ function handle_delete_post(model, id2) {
     } else {
       return [
         new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, prepend2(model$1.deleting_posts, id2), model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
-        delete_post(id2)
+        delete_post(id2, (_capture) => {
+          return new ServerDeletedPost(id2, _capture);
+        })
       ];
     }
   } else {
     return [model, none2()];
   }
-}
-function bookmark_post(post_id) {
-  let url = "/v1/posts/" + to_string(post_id) + "/bookmark";
-  let handler = expect_ok_response((_capture) => {
-    return new ServerBookmarkedPost(post_id, _capture);
-  });
-  return post(url, null$(), handler);
-}
-function unbookmark_post(post_id) {
-  let url = "/v1/posts/" + to_string(post_id) + "/bookmark";
-  let handler = expect_ok_response((_capture) => {
-    return new ServerUnbookmarkedPost(post_id, _capture);
-  });
-  return delete$2(url, null$(), handler);
 }
 function handle_bookmark_toggle(model, post_id) {
   if (model instanceof LoggedIn) {
@@ -13707,12 +13868,16 @@ function handle_bookmark_toggle(model, post_id) {
           new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, filter(logged_in.bookmarked_post_ids, (id2) => {
             return id2 !== post_id;
           }), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-          unbookmark_post(post_id)
+          unbookmark_post(post_id, (_capture) => {
+            return new ServerUnbookmarkedPost(post_id, _capture);
+          })
         ];
       } else {
         return [
           new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, prepend2(logged_in.bookmarked_post_ids, post_id), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-          bookmark_post(post_id)
+          bookmark_post(post_id, (_capture) => {
+            return new ServerBookmarkedPost(post_id, _capture);
+          })
         ];
       }
     }
@@ -13735,20 +13900,6 @@ function handle_open_dm_modal(model, post2) {
   } else {
     return [model, none2()];
   }
-}
-function unfollow_user_from_search(username) {
-  let url = "/v1/users/" + percent_encode(username) + "/followers";
-  let handler = expect_ok_response((_capture) => {
-    return new ServerUnfollowedFromSearch(username, _capture);
-  });
-  return delete$2(url, null$(), handler);
-}
-function follow_user_from_search(username) {
-  let url = "/v1/users/" + percent_encode(username) + "/followers";
-  let handler = expect_ok_response((_capture) => {
-    return new ServerFollowedFromSearch(username, _capture);
-  });
-  return post(url, null$(), handler);
 }
 function schedule_search_debounce(target3, request_id, query) {
   return from2((dispatch2) => {
@@ -13807,7 +13958,9 @@ function handle_user_search_message(model, target3, msg) {
           new LoggedIn(map_both_searches(logged_in, (search3) => {
             return new UserSearchModel(search3.query, search3.results, search3.loading, search3.open, prepend2(search3.pending_usernames, username), search3.request_id);
           })),
-          follow_user_from_search(username)
+          follow_user(username, (_capture) => {
+            return new ServerFollowedFromSearch(username, _capture);
+          })
         ];
       }
     } else {
@@ -13820,7 +13973,9 @@ function handle_user_search_message(model, target3, msg) {
           new LoggedIn(map_both_searches(logged_in, (search3) => {
             return new UserSearchModel(search3.query, search3.results, search3.loading, search3.open, prepend2(search3.pending_usernames, username), search3.request_id);
           })),
-          unfollow_user_from_search(username)
+          unfollow_user(username, (_capture) => {
+            return new ServerUnfollowedFromSearch(username, _capture);
+          })
         ];
       }
     }
@@ -13897,14 +14052,6 @@ function set_theme(model, selected) {
     })(), model$1.token));
   }
 }
-function logout() {
-  let url = "/v1/tokens";
-  let handler = expect_ok_response((var0) => {
-    return new ServerLoggedOutUser(var0);
-  });
-  let body2 = null$();
-  return delete$2(url, body2, handler);
-}
 function update3(model, message2) {
   if (message2 instanceof NavbarMessage) {
     let message$1 = message2[0];
@@ -13926,7 +14073,12 @@ function update3(model, message2) {
         return [set_route(model, Route$CreatePost$const), none2()];
       }
     } else if (message$1 instanceof UserClickedLogout) {
-      return [model, logout()];
+      return [
+        model,
+        logout((var0) => {
+          return new ServerLoggedOutUser(var0);
+        })
+      ];
     } else {
       let search_msg = message$1[0];
       return handle_user_search_message(model, SearchTarget$NavbarSearch$const, search_msg);
@@ -13951,7 +14103,9 @@ function update3(model, message2) {
           let model$1 = model[0];
           return [
             new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, false, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
-            report_user(report.reportee, report.reason)
+            report_user(report.reportee, report.reason, (var0) => {
+              return new ServerCreatedReport(var0);
+            })
           ];
         } else {
           return [model, none2()];
@@ -14029,7 +14183,9 @@ function update3(model, message2) {
           return [
             new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             (() => {
-              let _pipe = repost(post2);
+              let _pipe = repost(post2.title, post2.body, post2.image_url, (var0) => {
+                return new ServerSavedRepost(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new CreatePostMessage(var0);
               });
@@ -14071,7 +14227,9 @@ function update3(model, message2) {
             let _record = logged_in.shared_state;
             return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
           })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-          fetch_posts(next_page)
+          fetch_posts(next_page, (var0) => {
+            return new ServerReturnedPostList(var0);
+          })
         ];
       } else {
         return [model, none2()];
@@ -14082,14 +14240,16 @@ function update3(model, message2) {
     if (message$1 instanceof UserSubmittedLoginForm) {
       let result = message$1.result;
       if (result instanceof Ok2) {
-        let login = result[0];
+        let login2 = result[0];
         if (model instanceof LoggedIn) {
           return [model, none2()];
         } else {
           return [
             model,
             (() => {
-              let _pipe = do_login(login);
+              let _pipe = login(login2.email, login2.password, (var0) => {
+                return new ServerReturnedLoginInfo(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new LoginMessage(var0);
               });
@@ -14126,7 +14286,13 @@ function update3(model, message2) {
               let _pipe$1 = set_route(_pipe, Route$Home$const);
               return set_loading_posts(_pipe$1, true);
             })(),
-            batch(prepend(fetch_posts(1), prepend(fetch_bookmarked_post_ids(), prepend(fetch_conversations(), List$Empty$const))))
+            batch(prepend(fetch_posts(1, (var0) => {
+              return new ServerReturnedPostList(var0);
+            }), prepend(fetch_bookmarked_post_ids((var0) => {
+              return new ServerReturnedBookmarkedPostIds(var0);
+            }), prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const))))
           ];
         }
       } else {
@@ -14138,7 +14304,7 @@ function update3(model, message2) {
           return [
             new Public(new PublicModel((() => {
               let _record = model$1.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Login$const, _record.current_page, _record.loading_posts, new Login3(new Model6(login_form(), new Some(rsvp_error_to_string(err)))), _record.error, _record.theme);
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Login$const, _record.current_page, _record.loading_posts, new Login3(new Model6(login_form(), new Some(error_to_string(err)))), _record.error, _record.theme);
             })(), model$1.token)),
             none2()
           ];
@@ -14154,7 +14320,9 @@ function update3(model, message2) {
         return [
           model,
           (() => {
-            let _pipe = register(form2);
+            let _pipe = register(form2.username, form2.email, form2.password, (var0) => {
+              return new ServerCreatedUser(var0);
+            });
             return map8(_pipe, (var0) => {
               return new RegisterMessage(var0);
             });
@@ -14196,7 +14364,9 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           (() => {
-            let _pipe = repost(post2);
+            let _pipe = repost(post2.title, post2.body, post2.image_url, (var0) => {
+              return new ServerSavedRepost(var0);
+            });
             return map8(_pipe, (var0) => {
               return new CreatePostMessage(var0);
             });
@@ -14251,7 +14421,9 @@ function update3(model, message2) {
               let _record = logged_in.shared_state;
               return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Home$const, 1, true, new CreatePost2(init2()), _record.error, _record.theme);
             })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-            fetch_posts(1)
+            fetch_posts(1, (var0) => {
+              return new ServerReturnedPostList(var0);
+            })
           ];
         } else {
           return [model, none2()];
@@ -14359,7 +14531,9 @@ function update3(model, message2) {
             return [
               new FormPage(page.title_input, page.body_input, page.selected_image, page.image_error, page.form_error, page.submitting, PreviewState$Loading$const, new Some(url)),
               (() => {
-                let _pipe = fetch_preview(url);
+                let _pipe = fetch_link_preview(url, (var0) => {
+                  return new ServerReturnedPreview(var0);
+                });
                 return map8(_pipe, (var0) => {
                   return new CreatePostMessage(var0);
                 });
@@ -14398,7 +14572,11 @@ function update3(model, message2) {
           return [
             new FormPage(page.title_input, page.body_input, page.selected_image, page.image_error, Option$None$const, true, page.preview_state, page.previewed_url),
             (() => {
-              let _pipe = save_post(page.title_input, page.body_input, page.selected_image);
+              let _pipe = save_post(page.title_input, page.body_input, map(page.selected_image, (img2) => {
+                return img2.file;
+              }), (var0) => {
+                return new ServerSavedPost(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new CreatePostMessage(var0);
               });
@@ -14421,7 +14599,9 @@ function update3(model, message2) {
         return [
           new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, prepend2(model$1.followed_users, username), model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           (() => {
-            let _pipe = follow_user(username);
+            let _pipe = follow_user(username, (var0) => {
+              return new ServerCreatedFollower(var0);
+            });
             return map8(_pipe, (var0) => {
               return new UserProfileMessage(var0);
             });
@@ -14435,7 +14615,9 @@ function update3(model, message2) {
       return [
         model,
         (() => {
-          let _pipe = unfollow_user(username);
+          let _pipe = unfollow_user(username, (var0) => {
+            return new ServerDeletedFollower(var0);
+          });
           return map8(_pipe, (var0) => {
             return new UserProfileMessage(var0);
           });
@@ -14456,7 +14638,9 @@ function update3(model, message2) {
               let _record = logged_in.shared_state;
               return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
             })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-            fetch_profile(username, next_page)
+            fetch_profile(username, next_page, (var0) => {
+              return new ServerReturnedUserProfile(var0);
+            })
           ];
         } else {
           return [model, none2()];
@@ -14473,7 +14657,9 @@ function update3(model, message2) {
               let _record = public$.shared_state;
               return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
             })(), public$.token)),
-            fetch_profile(username, next_page)
+            fetch_profile(username, next_page, (var0) => {
+              return new ServerReturnedUserProfile(var0);
+            })
           ];
         } else {
           return [model, none2()];
@@ -14492,7 +14678,9 @@ function update3(model, message2) {
           return [
             new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             (() => {
-              let _pipe = repost(post2);
+              let _pipe = repost(post2.title, post2.body, post2.image_url, (var0) => {
+                return new ServerSavedRepost(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new CreatePostMessage(var0);
               });
@@ -14552,7 +14740,9 @@ function update3(model, message2) {
       return [
         model,
         (() => {
-          let _pipe = activate_user(token);
+          let _pipe = activate_user(token, (var0) => {
+            return new ServerActivatedUser(var0);
+          });
           return map8(_pipe, (var0) => {
             return new ActivateMessage(var0);
           });
@@ -14601,7 +14791,9 @@ function update3(model, message2) {
             }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error, _record.editing_bio, _record.bio_draft, _record.saving_bio, _record.bio_error);
           })()),
           (() => {
-            let _pipe = unfollow_user(username);
+            let _pipe = unfollow_user(username, (var0) => {
+              return new ServerDeletedFollower(var0);
+            });
             return map8(_pipe, (var0) => {
               return new UserProfileMessage(var0);
             });
@@ -14672,7 +14864,9 @@ function update3(model, message2) {
             return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
           })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
           (() => {
-            let _pipe = fetch_auth_user_profile(next_page);
+            let _pipe = fetch_auth_user_profile(next_page, (var0) => {
+              return new ServerReturnedAuthUserProfile(var0);
+            });
             return map8(_pipe, (var0) => {
               return new ProfileMessage(var0);
             });
@@ -14739,7 +14933,9 @@ function update3(model, message2) {
             return [
               new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, true, Option$None$const)),
               (() => {
-                let _pipe = update_bio(trimmed);
+                let _pipe = update_bio(trimmed, (var0) => {
+                  return new ServerUpdatedBio(var0);
+                });
                 return map8(_pipe, (var0) => {
                   return new ProfileMessage(var0);
                 });
@@ -14804,7 +15000,7 @@ function update3(model, message2) {
         } else {
           let err = res[0];
           return [
-            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, false, new Some(rsvp_error_to_string(err)))),
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, false, new Some(error_to_string(err)))),
             none2()
           ];
         }
@@ -14827,7 +15023,9 @@ function update3(model, message2) {
           return [
             new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
             (() => {
-              let _pipe = repost(post2);
+              let _pipe = repost(post2.title, post2.body, post2.image_url, (var0) => {
+                return new ServerSavedRepost(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new CreatePostMessage(var0);
               });
@@ -14869,7 +15067,9 @@ function update3(model, message2) {
             let _record = logged_in.shared_state;
             return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error, _record.theme);
           })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-          fetch_bookmarks(next_page)
+          fetch_bookmarks(next_page, (var0) => {
+            return new ServerReturnedBookmarks(var0);
+          })
         ];
       } else {
         return [model, none2()];
@@ -14886,7 +15086,9 @@ function update3(model, message2) {
             return user !== username;
           }), model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           (() => {
-            let _pipe = mute_user(username);
+            let _pipe = mute_user(username, (var0) => {
+              return new ServerMutedUser(var0);
+            });
             return map8(_pipe, (var0) => {
               return new ReportPageMessage(var0);
             });
@@ -14904,7 +15106,9 @@ function update3(model, message2) {
             return user !== username;
           }), model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error)),
           (() => {
-            let _pipe = ban_user(username);
+            let _pipe = ban_user(username, (var0) => {
+              return new ServerBannedUser(var0);
+            });
             return map8(_pipe, (var0) => {
               return new ReportPageMessage(var0);
             });
@@ -14919,7 +15123,9 @@ function update3(model, message2) {
         return [
           model,
           (() => {
-            let _pipe = dismiss_report(report_id);
+            let _pipe = dismiss_report(report_id, (var0) => {
+              return new ServerDismissedReport(var0);
+            });
             return map8(_pipe, (var0) => {
               return new ReportPageMessage(var0);
             });
@@ -14932,7 +15138,7 @@ function update3(model, message2) {
       let res = msg[0];
       if (res instanceof Ok2) {
         let reports = res[0];
-        echo2(reports, undefined, "src/client.gleam", 2212);
+        echo2(reports, undefined, "src/client.gleam", 2324);
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
@@ -14944,7 +15150,7 @@ function update3(model, message2) {
         }
       } else {
         let err = res[0];
-        return [set_error(model, rsvp_error_to_string(err)), none2()];
+        return [set_error(model, error_to_string(err)), none2()];
       }
     } else if (msg instanceof ServerBannedUser) {
       let res = msg[0];
@@ -14952,7 +15158,9 @@ function update3(model, message2) {
         return [
           model,
           (() => {
-            let _pipe = fetch_pending_reports();
+            let _pipe = fetch_pending_reports((var0) => {
+              return new ServerReturnedPendingReports(var0);
+            });
             return map8(_pipe, (var0) => {
               return new ReportPageMessage(var0);
             });
@@ -14960,7 +15168,7 @@ function update3(model, message2) {
         ];
       } else {
         let err = res[0];
-        return [set_error(model, rsvp_error_to_string(err)), none2()];
+        return [set_error(model, error_to_string(err)), none2()];
       }
     } else if (msg instanceof ServerMutedUser) {
       let res = msg[0];
@@ -14968,7 +15176,9 @@ function update3(model, message2) {
         return [
           model,
           (() => {
-            let _pipe = fetch_pending_reports();
+            let _pipe = fetch_pending_reports((var0) => {
+              return new ServerReturnedPendingReports(var0);
+            });
             return map8(_pipe, (var0) => {
               return new ReportPageMessage(var0);
             });
@@ -14976,7 +15186,7 @@ function update3(model, message2) {
         ];
       } else {
         let err = res[0];
-        return [set_error(model, rsvp_error_to_string(err)), none2()];
+        return [set_error(model, error_to_string(err)), none2()];
       }
     } else {
       let res = msg[0];
@@ -14984,7 +15194,9 @@ function update3(model, message2) {
         return [
           model,
           (() => {
-            let _pipe = fetch_pending_reports();
+            let _pipe = fetch_pending_reports((var0) => {
+              return new ServerReturnedPendingReports(var0);
+            });
             return map8(_pipe, (var0) => {
               return new ReportPageMessage(var0);
             });
@@ -14992,7 +15204,7 @@ function update3(model, message2) {
         ];
       } else {
         let err = res[0];
-        return [set_error(model, rsvp_error_to_string(err)), none2()];
+        return [set_error(model, error_to_string(err)), none2()];
       }
     }
   } else if (message2 instanceof MessagesPageMessage) {
@@ -15001,7 +15213,7 @@ function update3(model, message2) {
       let logged_in = model[0];
       if (msg instanceof UserSelectedConversation) {
         let conversation_id = msg[0];
-        let next_conversations = map2(logged_in.conversations, (conv) => {
+        let next_conversations = map3(logged_in.conversations, (conv) => {
           let $2 = conv.id === conversation_id;
           if ($2) {
             return new ConversationSummary(conv.id, conv.other_user_id, conv.other_username, conv.last_message, 0, conv.updated_at);
@@ -15014,12 +15226,16 @@ function update3(model, message2) {
         if ($) {
           _block = send_ws_event(new MarkConversationRead(conversation_id));
         } else {
-          _block = mark_conversation_read_http(conversation_id);
+          _block = mark_conversation_read(conversation_id, (var0) => {
+            return new ServerMarkedConversationRead(var0);
+          });
         }
         let read_effect = _block;
         return [
           new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, new Some(conversation_id), List$Empty$const, logged_in.loading_conversations, true, logged_in.chat_draft, logged_in.sending_chat, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-          batch(prepend(fetch_conversation_messages(conversation_id), prepend(read_effect, List$Empty$const)))
+          batch(prepend(fetch_conversation_messages(conversation_id, (_capture) => {
+            return new ServerReturnedConversationMessages(conversation_id, _capture);
+          }), prepend(read_effect, List$Empty$const)))
         ];
       } else if (msg instanceof UserTypedMessage) {
         let value3 = msg[0];
@@ -15078,7 +15294,9 @@ function update3(model, message2) {
       let logged_in = model[0];
       return [
         new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, true, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-        fetch_conversations()
+        fetch_conversations((var0) => {
+          return new ServerReturnedConversations(var0);
+        })
       ];
     } else {
       return [model, none2()];
@@ -15127,7 +15345,11 @@ function update3(model, message2) {
         let $3 = logged_in.shared_state.current_route;
         if ($2 instanceof None && next_active instanceof Some && $3 instanceof Messages) {
           let conv_id = next_active[0];
-          _block$1 = batch(prepend(fetch_conversation_messages(conv_id), prepend(mark_conversation_read_http(conv_id), List$Empty$const)));
+          _block$1 = batch(prepend(fetch_conversation_messages(conv_id, (_capture) => {
+            return new ServerReturnedConversationMessages(conv_id, _capture);
+          }), prepend(mark_conversation_read(conv_id, (var0) => {
+            return new ServerMarkedConversationRead(var0);
+          }), List$Empty$const)));
         } else {
           _block$1 = none2();
         }
@@ -15169,7 +15391,7 @@ function update3(model, message2) {
         } else {
           let err = res[0];
           return [
-            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, false, logged_in.chat_draft, logged_in.sending_chat, new Some(rsvp_error_to_string(err)), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, false, logged_in.chat_draft, logged_in.sending_chat, new Some(error_to_string(err)), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
             none2()
           ];
         }
@@ -15250,7 +15472,7 @@ function update3(model, message2) {
       return [empty_state(), none2()];
     } else {
       let err = res[0];
-      return [set_error(model, rsvp_error_to_string(err)), none2()];
+      return [set_error(model, error_to_string(err)), none2()];
     }
   } else if (message2 instanceof ServerReturnedAuthUser) {
     let res = message2[0];
@@ -15268,16 +15490,32 @@ function update3(model, message2) {
               let _pipe$1 = set_route(_pipe, Route$Home$const);
               return set_loading_posts(_pipe$1, true);
             })(),
-            batch(prepend(fetch_posts(model$1.shared_state.current_page), prepend(fetch_bookmarked_post_ids(), prepend(fetch_reported_users(), prepend(fetch_conversations(), List$Empty$const)))))
+            batch(prepend(fetch_posts(model$1.shared_state.current_page, (var0) => {
+              return new ServerReturnedPostList(var0);
+            }), prepend(fetch_bookmarked_post_ids((var0) => {
+              return new ServerReturnedBookmarkedPostIds(var0);
+            }), prepend(fetch_reported_users((var0) => {
+              return new ServerReturnedReportedUsers(var0);
+            }), prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const)))))
           ];
-        } else if ($ instanceof Login) {
+        } else if ($ instanceof Login2) {
           return [
             (() => {
               let _pipe = set_user(model$1, user);
               let _pipe$1 = set_route(_pipe, Route$Home$const);
               return set_loading_posts(_pipe$1, true);
             })(),
-            batch(prepend(fetch_posts(model$1.shared_state.current_page), prepend(fetch_bookmarked_post_ids(), prepend(fetch_reported_users(), prepend(fetch_conversations(), List$Empty$const)))))
+            batch(prepend(fetch_posts(model$1.shared_state.current_page, (var0) => {
+              return new ServerReturnedPostList(var0);
+            }), prepend(fetch_bookmarked_post_ids((var0) => {
+              return new ServerReturnedBookmarkedPostIds(var0);
+            }), prepend(fetch_reported_users((var0) => {
+              return new ServerReturnedReportedUsers(var0);
+            }), prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const)))))
           ];
         } else if ($ instanceof Following) {
           return [
@@ -15286,11 +15524,15 @@ function update3(model, message2) {
               return set_route(_pipe, Route$Following$const);
             })(),
             batch(prepend((() => {
-              let _pipe = fetch_followed_users();
+              let _pipe = fetch_followed_users((var0) => {
+                return new ServerReturnedFollowedUsers(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new FollowingMessage(var0);
               });
-            })(), prepend(fetch_conversations(), List$Empty$const)))
+            })(), prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const)))
           ];
         } else if ($ instanceof Profile) {
           return [
@@ -15300,11 +15542,17 @@ function update3(model, message2) {
               return set_loading_posts(_pipe$1, true);
             })(),
             batch(prepend((() => {
-              let _pipe = fetch_auth_user_profile(model$1.shared_state.current_page);
+              let _pipe = fetch_auth_user_profile(model$1.shared_state.current_page, (var0) => {
+                return new ServerReturnedAuthUserProfile(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new ProfileMessage(var0);
               });
-            })(), prepend(fetch_bookmarked_post_ids(), prepend(fetch_conversations(), List$Empty$const))))
+            })(), prepend(fetch_bookmarked_post_ids((var0) => {
+              return new ServerReturnedBookmarkedPostIds(var0);
+            }), prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const))))
           ];
         } else if ($ instanceof Bookmarks) {
           return [
@@ -15313,7 +15561,15 @@ function update3(model, message2) {
               let _pipe$1 = set_route(_pipe, Route$Bookmarks$const);
               return set_loading_posts(_pipe$1, true);
             })(),
-            batch(prepend(fetch_bookmarks(model$1.shared_state.current_page), prepend(fetch_bookmarked_post_ids(), prepend(fetch_reported_users(), prepend(fetch_conversations(), List$Empty$const)))))
+            batch(prepend(fetch_bookmarks(model$1.shared_state.current_page, (var0) => {
+              return new ServerReturnedBookmarks(var0);
+            }), prepend(fetch_bookmarked_post_ids((var0) => {
+              return new ServerReturnedBookmarkedPostIds(var0);
+            }), prepend(fetch_reported_users((var0) => {
+              return new ServerReturnedReportedUsers(var0);
+            }), prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const)))))
           ];
         } else if ($ instanceof Report2) {
           return [
@@ -15322,11 +15578,15 @@ function update3(model, message2) {
               return set_route(_pipe, Route$Report$const);
             })(),
             batch(prepend((() => {
-              let _pipe = fetch_pending_reports();
+              let _pipe = fetch_pending_reports((var0) => {
+                return new ServerReturnedPendingReports(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new ReportPageMessage(var0);
               });
-            })(), prepend(fetch_conversations(), List$Empty$const)))
+            })(), prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const)))
           ];
         } else if ($ instanceof Messages) {
           let maybe_conv_id = $.conversation_id;
@@ -15342,14 +15602,27 @@ function update3(model, message2) {
           let _block$1;
           if (maybe_conv_id instanceof Some) {
             let conv_id = maybe_conv_id[0];
-            _block$1 = prepend(fetch_conversations(), prepend(fetch_conversation_messages(conv_id), prepend(mark_conversation_read_http(conv_id), List$Empty$const)));
+            _block$1 = prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), prepend(fetch_conversation_messages(conv_id, (_capture) => {
+              return new ServerReturnedConversationMessages(conv_id, _capture);
+            }), prepend(mark_conversation_read(conv_id, (var0) => {
+              return new ServerMarkedConversationRead(var0);
+            }), List$Empty$const)));
           } else {
-            _block$1 = prepend(fetch_conversations(), List$Empty$const);
+            _block$1 = prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const);
           }
           let effects = _block$1;
           return [next_model, batch(effects)];
         } else {
-          return [set_user(model$1, user), fetch_conversations()];
+          return [
+            set_user(model$1, user),
+            fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            })
+          ];
         }
       }
     } else {
@@ -15360,7 +15633,7 @@ function update3(model, message2) {
         return [
           (() => {
             let _pipe = set_route(model, Route$Login$const);
-            return set_error(_pipe, rsvp_error_to_string(err));
+            return set_error(_pipe, error_to_string(err));
           })(),
           none2()
         ];
@@ -15382,10 +15655,23 @@ function update3(model, message2) {
               let _pipe = set_user(model$1, user);
               return set_loading_posts(_pipe, true);
             })(),
-            batch(prepend(fetch_profile(username, model$1.shared_state.current_page), prepend(fetch_bookmarked_post_ids(), prepend(fetch_reported_users(), prepend(fetch_conversations(), List$Empty$const)))))
+            batch(prepend(fetch_profile(username, model$1.shared_state.current_page, (var0) => {
+              return new ServerReturnedUserProfile(var0);
+            }), prepend(fetch_bookmarked_post_ids((var0) => {
+              return new ServerReturnedBookmarkedPostIds(var0);
+            }), prepend(fetch_reported_users((var0) => {
+              return new ServerReturnedReportedUsers(var0);
+            }), prepend(fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            }), List$Empty$const)))))
           ];
         } else {
-          return [set_user(model$1, user), fetch_conversations()];
+          return [
+            set_user(model$1, user),
+            fetch_conversations((var0) => {
+              return new ServerReturnedConversations(var0);
+            })
+          ];
         }
       }
     } else {
@@ -15395,7 +15681,7 @@ function update3(model, message2) {
         return [
           (() => {
             let _pipe = new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, Option$None$const, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error, model$1.editing_bio, model$1.bio_draft, model$1.saving_bio, model$1.bio_error));
-            return set_error(_pipe, rsvp_error_to_string(err));
+            return set_error(_pipe, error_to_string(err));
           })(),
           none2()
         ];
@@ -15489,7 +15775,7 @@ function update3(model, message2) {
     } else {
       let err = res[0];
       if (model instanceof LoggedIn) {
-        return [set_error(model, rsvp_error_to_string(err)), none2()];
+        return [set_error(model, error_to_string(err)), none2()];
       } else {
         return [model, none2()];
       }
@@ -15509,7 +15795,7 @@ function update3(model, message2) {
       }
     } else {
       let err = res[0];
-      return [set_error(model, rsvp_error_to_string(err)), none2()];
+      return [set_error(model, error_to_string(err)), none2()];
     }
   } else if (message2 instanceof ServerReturnedBookmarkedPostIds) {
     let res = message2[0];
@@ -15526,7 +15812,7 @@ function update3(model, message2) {
       }
     } else {
       let err = res[0];
-      return [set_error(model, rsvp_error_to_string(err)), none2()];
+      return [set_error(model, error_to_string(err)), none2()];
     }
   } else if (message2 instanceof ServerReturnedBookmarks) {
     let res = message2[0];
@@ -15577,7 +15863,7 @@ function update3(model, message2) {
             let _pipe = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, filter(logged_in.bookmarked_post_ids, (id2) => {
               return id2 !== post_id;
             }), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error));
-            return set_error(_pipe, rsvp_error_to_string(err));
+            return set_error(_pipe, error_to_string(err));
           })(),
           none2()
         ];
@@ -15610,7 +15896,9 @@ function update3(model, message2) {
                 let _record = logged_in.shared_state;
                 return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, target_page, true, _record.page_model, _record.error, _record.theme);
               })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, List$Empty$const, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error)),
-              fetch_bookmarks(target_page)
+              fetch_bookmarks(target_page, (var0) => {
+                return new ServerReturnedBookmarks(var0);
+              })
             ];
           } else {
             return [
@@ -15637,7 +15925,7 @@ function update3(model, message2) {
         return [
           (() => {
             let _pipe = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, restored_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error, logged_in.editing_bio, logged_in.bio_draft, logged_in.saving_bio, logged_in.bio_error));
-            return set_error(_pipe, rsvp_error_to_string(err));
+            return set_error(_pipe, error_to_string(err));
           })(),
           none2()
         ];
@@ -15682,7 +15970,12 @@ function update3(model, message2) {
           }
           let target_page = _block$1;
           update_page_query(target_page);
-          return [set_loading_posts(model$1, true), fetch_posts(target_page)];
+          return [
+            set_loading_posts(model$1, true),
+            fetch_posts(target_page, (var0) => {
+              return new ServerReturnedPostList(var0);
+            })
+          ];
         } else if ($ instanceof User) {
           let username = $.username;
           let _block$1;
@@ -15702,7 +15995,9 @@ function update3(model, message2) {
           update_page_query(target_page);
           return [
             set_loading_posts(model$1, true),
-            fetch_profile(username, target_page)
+            fetch_profile(username, target_page, (var0) => {
+              return new ServerReturnedUserProfile(var0);
+            })
           ];
         } else if ($ instanceof Profile) {
           let _block$1;
@@ -15723,7 +16018,9 @@ function update3(model, message2) {
           return [
             set_loading_posts(model$1, true),
             (() => {
-              let _pipe = fetch_auth_user_profile(target_page);
+              let _pipe = fetch_auth_user_profile(target_page, (var0) => {
+                return new ServerReturnedAuthUserProfile(var0);
+              });
               return map8(_pipe, (var0) => {
                 return new ProfileMessage(var0);
               });
@@ -15741,7 +16038,9 @@ function update3(model, message2) {
           update_page_query(target_page);
           return [
             set_loading_posts(model$1, true),
-            fetch_bookmarks(target_page)
+            fetch_bookmarks(target_page, (var0) => {
+              return new ServerReturnedBookmarks(var0);
+            })
           ];
         } else {
           return [model$1, none2()];
@@ -15751,7 +16050,7 @@ function update3(model, message2) {
       }
     } else {
       let err = res[0];
-      return [set_error(model$1, rsvp_error_to_string(err)), none2()];
+      return [set_error(model$1, error_to_string(err)), none2()];
     }
   } else if (message2 instanceof UserSearchDebounceElapsed) {
     let target3 = message2.target;
@@ -15764,7 +16063,9 @@ function update3(model, message2) {
       if ($) {
         return [
           new LoggedIn(logged_in),
-          search_users(target3, request_id, query)
+          search_users(query, (_capture) => {
+            return new ServerReturnedUserSearch(target3, request_id, _capture);
+          })
         ];
       } else {
         return [new LoggedIn(logged_in), none2()];
@@ -15867,26 +16168,6 @@ function update3(model, message2) {
     }
   }
 }
-function get_optional_auth_user() {
-  let url = "/v1/session";
-  let decoder = field("user", auth_user_decoder(), (user) => {
-    return success(user);
-  });
-  let handler = expect_json(decoder, (var0) => {
-    return new ServerReturnedOptionalAuthUser(var0);
-  });
-  return get4(url, handler);
-}
-function get_auth_user() {
-  let url = "/v1/me";
-  let decoder = field("user", auth_user_decoder(), (user) => {
-    return success(user);
-  });
-  let handler = expect_json(decoder, (var0) => {
-    return new ServerReturnedAuthUser(var0);
-  });
-  return get4(url, handler);
-}
 function init4(_) {
   let initial_route = get_route();
   let initial_page = get_page();
@@ -15896,21 +16177,37 @@ function init4(_) {
   let initial_theme = _block;
   let _block$1;
   if (initial_route instanceof Home) {
-    _block$1 = get_auth_user();
+    _block$1 = get_auth_user((var0) => {
+      return new ServerReturnedAuthUser(var0);
+    });
   } else if (initial_route instanceof CreatePost) {
-    _block$1 = get_auth_user();
+    _block$1 = get_auth_user((var0) => {
+      return new ServerReturnedAuthUser(var0);
+    });
   } else if (initial_route instanceof Following) {
-    _block$1 = get_auth_user();
+    _block$1 = get_auth_user((var0) => {
+      return new ServerReturnedAuthUser(var0);
+    });
   } else if (initial_route instanceof Profile) {
-    _block$1 = get_auth_user();
+    _block$1 = get_auth_user((var0) => {
+      return new ServerReturnedAuthUser(var0);
+    });
   } else if (initial_route instanceof Bookmarks) {
-    _block$1 = get_auth_user();
+    _block$1 = get_auth_user((var0) => {
+      return new ServerReturnedAuthUser(var0);
+    });
   } else if (initial_route instanceof Report2) {
-    _block$1 = get_auth_user();
+    _block$1 = get_auth_user((var0) => {
+      return new ServerReturnedAuthUser(var0);
+    });
   } else if (initial_route instanceof Messages) {
-    _block$1 = get_auth_user();
+    _block$1 = get_auth_user((var0) => {
+      return new ServerReturnedAuthUser(var0);
+    });
   } else {
-    _block$1 = get_optional_auth_user();
+    _block$1 = get_optional_auth_user((var0) => {
+      return new ServerReturnedOptionalAuthUser(var0);
+    });
   }
   let route_effect = _block$1;
   let _block$2;
@@ -15930,10 +16227,10 @@ function main2() {
   if (!($ instanceof Ok2)) {
     throw makeError("let_assert", FILEPATH2, "client", 40, "main", "Pattern match failed, no pattern matched the value.", {
       value: $,
-      start: 1014,
-      end: 1063,
-      pattern_start: 1025,
-      pattern_end: 1030
+      start: 1004,
+      end: 1053,
+      pattern_start: 1015,
+      pattern_end: 1020
     });
   }
   return;

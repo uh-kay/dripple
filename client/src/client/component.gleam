@@ -863,7 +863,15 @@ pub fn post_action_buttons(
 
 fn post_content_view(post: DisplayPost) {
   let trimmed_body = string.trim(post.body)
-  let body_is_only_link = case post.link {
+  let previewable_link = case post.link {
+    Some(link) ->
+      case shared.is_previewable_url(link) {
+        True -> Some(link)
+        False -> None
+      }
+    None -> None
+  }
+  let body_is_only_link = case previewable_link {
     Some(link) -> trimmed_body == link
     None -> False
   }
@@ -912,7 +920,7 @@ fn post_content_view(post: DisplayPost) {
         )
       None -> element.none()
     },
-    case post.link {
+    case previewable_link {
       Some(link) -> link_preview_card(link, post.preview)
       None -> element.none()
     },
