@@ -1,5 +1,6 @@
 import client/component
 import client/page/activate
+import client/page/bookmarks
 import client/page/create_post
 import client/page/follow
 import client/page/home
@@ -23,6 +24,7 @@ pub type PageModel {
   Activate(activate.Model)
   Following(follow.Model)
   Profile(profile.Model)
+  Bookmarks(bookmarks.Model)
   Report(report.Model)
   Messages
 }
@@ -44,6 +46,8 @@ pub fn init(route: route.Route) -> PageModel {
           shared_posts: [],
           reported_users: [],
           deleting_posts: [],
+          bookmarked_posts: [],
+          pending_bookmarks: [],
         ),
       ))
     route.CreatePost -> CreatePost(create_post.init())
@@ -59,6 +63,8 @@ pub fn init(route: route.Route) -> PageModel {
           shared_posts: [],
           reported_users: [],
           deleting_posts: [],
+          bookmarked_posts: [],
+          pending_bookmarks: [],
         ),
         loading: False,
       ))
@@ -78,9 +84,30 @@ pub fn init(route: route.Route) -> PageModel {
           shared_posts: [],
           reported_users: [],
           deleting_posts: [],
+          bookmarked_posts: [],
+          pending_bookmarks: [],
         ),
         current_user: None,
         loading: False,
+      ))
+    route.Bookmarks ->
+      Bookmarks(bookmarks.Model(
+        auth_user: None,
+        bookmarks: [],
+        pagination: shared.pagination_from_total(
+          1,
+          shared.default_page_size,
+          0,
+        ),
+        loading: False,
+        post_action: component.PostActionModel(
+          reposted_posts: [],
+          shared_posts: [],
+          reported_users: [],
+          deleting_posts: [],
+          bookmarked_posts: [],
+          pending_bookmarks: [],
+        ),
       ))
     route.Report -> Report(report.Model(current_user: None, reports: []))
     route.Messages(_) -> Messages

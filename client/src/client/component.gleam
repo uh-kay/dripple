@@ -18,6 +18,7 @@ pub type PostActionMessage {
   UserClickedShareButton(post_id: String, text: String)
   UserClickedRepostButton(post: DisplayPost)
   UserClickedMessageButton(post: DisplayPost)
+  UserClickedBookmarkButton(post_id: Int)
   UserClickedReportButton(username: String)
   UserClickedDeletePostButton(id: String)
 }
@@ -78,6 +79,8 @@ pub type PostActionModel {
     shared_posts: List(String),
     reported_users: List(String),
     deleting_posts: List(String),
+    bookmarked_posts: List(Int),
+    pending_bookmarks: List(Int),
   )
 }
 
@@ -228,6 +231,20 @@ pub fn followed_post_to_display_post(post: shared.FollowedUserPost) {
   )
 }
 
+pub fn bookmarked_post_to_display_post(post: shared.BookmarkedPost) {
+  DisplayPost(
+    id: post.post_id,
+    title: post.title,
+    body: post.body,
+    link: post.link,
+    image_url: post.image_url,
+    preview: post.preview,
+    created_at: post.created_at,
+    author: post.username,
+    author_id: post.author_id,
+  )
+}
+
 pub fn display_post_to_context(post: DisplayPost) -> shared.PostContext {
   shared.PostContext(
     id: post.id,
@@ -290,6 +307,16 @@ pub fn action_list(current_route: route.Route, unread_dm_count: Int) {
       ),
       html.a(
         [
+          attribute.class(link_class(current_route == route.Bookmarks)),
+          attribute.href("/bookmarks"),
+        ],
+        [
+          icon.bookmark_nav(),
+          html.text("Bookmarks"),
+        ],
+      ),
+      html.a(
+        [
           attribute.class(link_class(is_messages_route)),
           attribute.href("/messages"),
         ],
@@ -341,11 +368,25 @@ pub fn post_list_view(
   posts posts: List(DisplayPost),
   model model: PostActionModel,
 ) {
+  post_list_view_with_empty_message(
+    user:,
+    posts:,
+    model:,
+    empty_message: "Follow a user to see their posts.",
+  )
+}
+
+pub fn post_list_view_with_empty_message(
+  user user: option.Option(shared.AuthUser),
+  posts posts: List(DisplayPost),
+  model model: PostActionModel,
+  empty_message empty_message: String,
+) {
   html.div([attribute.class("max-w-2xl w-full min-w-0")], [
     case posts {
       [] ->
-        html.p([attribute.class("mt-6")], [
-          html.text("Follow a user to see their posts."),
+        html.p([attribute.class("mt-6 text-dripple-muted")], [
+          html.text(empty_message),
         ])
       [_, ..] -> {
         let groups = group_post_by_date(posts)
@@ -468,6 +509,10 @@ pub fn post_action_buttons(
 
   let is_deleting = list.contains(model.deleting_posts, post_id)
   let has_delete_button = is_author || is_admin
+
+  let is_bookmarked = list.contains(model.bookmarked_posts, post.id)
+  let is_bookmark_pending = list.contains(model.pending_bookmarks, post.id)
+  let has_bookmark_button = can_perform_action(user, shared.Banned)
 
   html.div(
     [
@@ -614,6 +659,66 @@ pub fn post_action_buttons(
           ),
         ],
       ),
+      case has_bookmark_button {
+        True ->
+          html.button(
+            case is_bookmark_pending {
+              True -> [
+                attribute.type_("button"),
+                attribute.disabled(True),
+                attribute.class(
+                  "flex items-center gap-1.5 cursor-not-allowed opacity-70",
+                ),
+              ]
+              False -> [
+                attribute.type_("button"),
+                attribute.class("flex items-center gap-1.5 cursor-pointer group"),
+                event.on_click(UserClickedBookmarkButton(post.id)),
+              ]
+            },
+            [
+              html.div([attribute.class("relative w-5 h-5")], [
+                icon.bookmark([
+                  attribute.class(
+                    "absolute inset-0 transition-all duration-200 "
+                    <> case is_bookmarked {
+                      True -> "opacity-0 scale-0"
+                      False ->
+                        "opacity-100 scale-100 group-hover:text-dripple-accent"
+                    },
+                  ),
+                ]),
+                icon.bookmark_filled([
+                  attribute.class(
+                    "absolute inset-0 text-dripple-accent transition-all duration-200 "
+                    <> case is_bookmarked {
+                      True -> "opacity-100 scale-100"
+                      False -> "opacity-0 scale-0"
+                    },
+                  ),
+                ]),
+              ]),
+              html.p(
+                [
+                  attribute.class(
+                    "transition-colors duration-200 "
+                    <> case is_bookmarked {
+                      True -> "text-dripple-accent"
+                      False -> "group-hover:text-dripple-accent"
+                    },
+                  ),
+                ],
+                [
+                  html.text(case is_bookmarked {
+                    True -> "Bookmarked"
+                    False -> "Bookmark"
+                  }),
+                ],
+              ),
+            ],
+          )
+        False -> element.none()
+      },
       case has_report_button {
         True ->
           html.button(

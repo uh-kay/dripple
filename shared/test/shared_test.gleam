@@ -89,6 +89,39 @@ pub fn paginated_posts_json_roundtrip_test() {
   assert json.parse(encoded, shared.paginated_posts_decoder()) == Ok(paginated)
 }
 
+pub fn paginated_bookmarks_json_roundtrip_test() {
+  let bookmark =
+    shared.BookmarkedPost(
+      post_id: 15,
+      title: Some("Saved Post"),
+      body: "Useful reference",
+      link: Some("https://gleam.run"),
+      image_url: None,
+      created_at: 1_700_000_000,
+      bookmarked_at: 1_700_001_000,
+      username: "alice",
+      author_id: 3,
+      preview: None,
+    )
+  let paginated =
+    shared.PaginatedBookmarks(
+      bookmarks: [bookmark],
+      pagination: shared.Pagination(page: 1, limit: 20, total: 1, total_pages: 1),
+    )
+
+  let encoded = shared.paginated_bookmarks_to_json(paginated) |> json.to_string
+  assert json.parse(encoded, shared.paginated_bookmarks_decoder())
+    == Ok(paginated)
+}
+
+pub fn bookmarked_post_ids_decoder_test() {
+  let encoded =
+    json.object([#("post_ids", json.array([3, 1, 2], json.int))])
+    |> json.to_string
+  assert json.parse(encoded, shared.bookmarked_post_ids_decoder())
+    == Ok([3, 1, 2])
+}
+
 pub fn dm_protocol_json_roundtrip_test() {
   let post_ctx =
     shared.PostContext(

@@ -1,5 +1,6 @@
 import client/component
 import client/page/activate
+import client/page/bookmarks
 import client/page/create_post
 import client/page/follow
 import client/page/home
@@ -111,6 +112,10 @@ pub type LoggedInModel {
     pending_report: option.Option(String),
     reported_users: List(String),
     deleting_posts: List(String),
+    bookmarked_post_ids: List(Int),
+    pending_bookmarks: List(Int),
+    bookmarks: List(shared.BookmarkedPost),
+    bookmarks_pagination: shared.Pagination,
     reports: List(shared.Report),
     navbar_search: component.UserSearchModel,
     following_search: component.UserSearchModel,
@@ -153,6 +158,7 @@ type Message {
   ActivateMessage(activate.Message)
   FollowingMessage(follow.Message)
   ProfileMessage(profile.Message)
+  BookmarksMessage(bookmarks.Message)
   ReportPageMessage(report.Message)
   MessagesPageMessage(messages.Message)
 
@@ -183,6 +189,18 @@ type Message {
   ServerReturnedUserProfile(Result(shared.UserProfile, rsvp.Error(String)))
   ServerCreatedReport(Result(response.Response(String), rsvp.Error(String)))
   ServerReturnedReportedUsers(Result(List(String), rsvp.Error(String)))
+  ServerReturnedBookmarkedPostIds(Result(List(Int), rsvp.Error(String)))
+  ServerReturnedBookmarks(
+    Result(shared.PaginatedBookmarks, rsvp.Error(String)),
+  )
+  ServerBookmarkedPost(
+    post_id: Int,
+    res: Result(response.Response(String), rsvp.Error(String)),
+  )
+  ServerUnbookmarkedPost(
+    post_id: Int,
+    res: Result(response.Response(String), rsvp.Error(String)),
+  )
   ServerDeletedPost(
     id: String,
     res: Result(response.Response(String), rsvp.Error(String)),
@@ -212,6 +230,7 @@ fn init(_) -> #(Model, Effect(Message)) {
   let initial_page = route.get_page()
   let route_effect = case initial_route {
     route.Profile
+    | route.Bookmarks
     | route.CreatePost
     | route.Home
     | route.Following
@@ -333,6 +352,14 @@ fn set_user(model: PublicModel, user: shared.AuthUser) {
       pending_report: None,
       reported_users: [],
       deleting_posts: [],
+      bookmarked_post_ids: [],
+      pending_bookmarks: [],
+      bookmarks: [],
+      bookmarks_pagination: shared.pagination_from_total(
+        model.shared_state.current_page,
+        shared.default_page_size,
+        0,
+      ),
       reports: [],
       navbar_search: component.empty_user_search(),
       following_search: component.empty_user_search(),
@@ -470,6 +497,52 @@ fn handle_delete_post(model: Model, id: String) {
           ),
           delete_post(id),
         )
+      }
+    Public(_) -> #(model, effect.none())
+  }
+}
+
+fn handle_bookmark_toggle(
+  model: Model,
+  post_id: Int,
+) -> #(Model, Effect(Message)) {
+  case model {
+    LoggedIn(logged_in) ->
+      case list.contains(logged_in.pending_bookmarks, post_id) {
+        True -> #(LoggedIn(logged_in), effect.none())
+        False -> {
+          let is_bookmarked =
+            list.contains(logged_in.bookmarked_post_ids, post_id)
+          let next_pending = list.prepend(logged_in.pending_bookmarks, post_id)
+          case is_bookmarked {
+            True -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..logged_in,
+                  bookmarked_post_ids: list.filter(
+                    logged_in.bookmarked_post_ids,
+                    fn(id) { id != post_id },
+                  ),
+                  pending_bookmarks: next_pending,
+                ),
+              ),
+              unbookmark_post(post_id),
+            )
+            False -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..logged_in,
+                  bookmarked_post_ids: list.prepend(
+                    logged_in.bookmarked_post_ids,
+                    post_id,
+                  ),
+                  pending_bookmarks: next_pending,
+                ),
+              ),
+              bookmark_post(post_id),
+            )
+          }
+        }
       }
     Public(_) -> #(model, effect.none())
   }
@@ -715,6 +788,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
           }
         home.PostActionMessage(component.UserClickedMessageButton(post:)) ->
           handle_open_dm_modal(model, post)
+        home.PostActionMessage(component.UserClickedBookmarkButton(post_id:)) ->
+          handle_bookmark_toggle(model, post_id)
         home.PostActionMessage(component.UserClickedReportButton(username:)) -> {
           case model {
             LoggedIn(model) -> #(
@@ -804,6 +879,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                       |> set_loading_posts(True),
                     effect.batch([
                       fetch_posts(1),
+                      fetch_bookmarked_post_ids(),
                       fetch_conversations(),
                     ]),
                   )
@@ -1144,6 +1220,18 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                       model.shared_state.current_page,
                     )
                       |> effect.map(ProfileMessage),
+                    fetch_bookmarked_post_ids(),
+                    fetch_conversations(),
+                  ]),
+                )
+                route.Bookmarks -> #(
+                  set_user(model, user)
+                    |> set_route(route.Bookmarks)
+                    |> set_loading_posts(True),
+                  effect.batch([
+                    fetch_bookmarks(model.shared_state.current_page),
+                    fetch_bookmarked_post_ids(),
+                    fetch_reported_users(),
                     fetch_conversations(),
                   ]),
                 )
@@ -1192,6 +1280,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     |> set_loading_posts(True),
                   effect.batch([
                     fetch_posts(model.shared_state.current_page),
+                    fetch_bookmarked_post_ids(),
                     fetch_reported_users(),
                     fetch_conversations(),
                   ]),
@@ -1401,6 +1490,8 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             }
             component.UserClickedMessageButton(post:) ->
               handle_open_dm_modal(model, post)
+            component.UserClickedBookmarkButton(post_id:) ->
+              handle_bookmark_toggle(model, post_id)
             component.UserClickedReportButton(username:) ->
               case model {
                 LoggedIn(model) -> #(
@@ -1550,9 +1641,76 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
             component.UserClickedRepostButton(_) -> #(model, effect.none())
             component.UserClickedMessageButton(post:) ->
               handle_open_dm_modal(model, post)
+            component.UserClickedBookmarkButton(post_id:) ->
+              handle_bookmark_toggle(model, post_id)
             component.UserClickedReportButton(_) -> #(model, effect.none())
             component.UserClickedDeletePostButton(id:) ->
               handle_delete_post(model, id)
+          }
+      }
+    BookmarksMessage(msg) ->
+      case msg {
+        bookmarks.PostActionMessage(component.UserClickedShareButton(
+          post_id:,
+          text:,
+        )) -> handle_share_button(model, post_id, text)
+        bookmarks.PostActionMessage(component.UserClickedRepostButton(post:)) ->
+          case model {
+            LoggedIn(model) -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..model,
+                  pending_repost: Some(int.to_string(post.id)),
+                ),
+              ),
+              create_post.repost(post) |> effect.map(CreatePostMessage),
+            )
+            Public(_) -> #(model, effect.none())
+          }
+        bookmarks.PostActionMessage(component.UserClickedMessageButton(post:)) ->
+          handle_open_dm_modal(model, post)
+        bookmarks.PostActionMessage(component.UserClickedBookmarkButton(
+          post_id:,
+        )) -> handle_bookmark_toggle(model, post_id)
+        bookmarks.PostActionMessage(component.UserClickedReportButton(
+          username:,
+        )) ->
+          case model {
+            LoggedIn(model) -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..model,
+                  pending_report: Some(username),
+                  show_report_modal: True,
+                ),
+              ),
+              effect.none(),
+            )
+            Public(_) -> #(model, effect.none())
+          }
+        bookmarks.PostActionMessage(component.UserClickedDeletePostButton(id:)) ->
+          handle_delete_post(model, id)
+        bookmarks.UserClickedPage(page) ->
+          case model {
+            LoggedIn(logged_in) -> {
+              let next_page = int.max(page, 1)
+              update_page_query(next_page)
+              scroll_to_top()
+              #(
+                LoggedIn(
+                  LoggedInModel(
+                    ..logged_in,
+                    shared_state: SharedState(
+                      ..logged_in.shared_state,
+                      current_page: next_page,
+                      loading_posts: True,
+                    ),
+                  ),
+                ),
+                fetch_bookmarks(next_page),
+              )
+            }
+            Public(_) -> #(model, effect.none())
           }
       }
     ServerReturnedOptionalAuthUser(res) ->
@@ -1566,6 +1724,7 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   set_user(model, user) |> set_loading_posts(True),
                   effect.batch([
                     fetch_profile(username, model.shared_state.current_page),
+                    fetch_bookmarked_post_ids(),
                     fetch_reported_users(),
                     fetch_conversations(),
                   ]),
@@ -1717,6 +1876,166 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
           effect.none(),
         )
       }
+    ServerReturnedBookmarkedPostIds(res) ->
+      case res {
+        Ok(bookmarked_post_ids) ->
+          case model {
+            LoggedIn(logged_in) -> #(
+              LoggedIn(LoggedInModel(..logged_in, bookmarked_post_ids:)),
+              effect.none(),
+            )
+            Public(_) -> #(model, effect.none())
+          }
+        Error(err) -> #(
+          set_error(model, rsvp_error_to_string(err)),
+          effect.none(),
+        )
+      }
+    ServerReturnedBookmarks(res) ->
+      case res {
+        Ok(paginated) ->
+          case model {
+            LoggedIn(logged_in) -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..logged_in,
+                  bookmarks: paginated.bookmarks,
+                  bookmarks_pagination: paginated.pagination,
+                  shared_state: SharedState(
+                    ..logged_in.shared_state,
+                    current_page: paginated.pagination.page,
+                    loading_posts: False,
+                  ),
+                ),
+              ),
+              effect.none(),
+            )
+            Public(_) -> #(model, effect.none())
+          }
+        Error(_) ->
+          case model {
+            LoggedIn(_) -> #(
+              set_loading_posts(model, False)
+                |> set_error("failed to get bookmarks"),
+              effect.none(),
+            )
+            Public(_) -> #(model, effect.none())
+          }
+      }
+    ServerBookmarkedPost(post_id:, res:) ->
+      case model {
+        LoggedIn(logged_in) -> {
+          let next_pending =
+            list.filter(logged_in.pending_bookmarks, fn(id) { id != post_id })
+          case res {
+            Ok(_) -> #(
+              LoggedIn(
+                LoggedInModel(..logged_in, pending_bookmarks: next_pending),
+              ),
+              effect.none(),
+            )
+            Error(err) -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..logged_in,
+                  pending_bookmarks: next_pending,
+                  bookmarked_post_ids: list.filter(
+                    logged_in.bookmarked_post_ids,
+                    fn(id) { id != post_id },
+                  ),
+                ),
+              )
+                |> set_error(rsvp_error_to_string(err)),
+              effect.none(),
+            )
+          }
+        }
+        Public(_) -> #(model, effect.none())
+      }
+    ServerUnbookmarkedPost(post_id:, res:) ->
+      case model {
+        LoggedIn(logged_in) -> {
+          let next_pending =
+            list.filter(logged_in.pending_bookmarks, fn(id) { id != post_id })
+          case res {
+            Ok(_) ->
+              case logged_in.shared_state.current_route {
+                route.Bookmarks -> {
+                  let remaining =
+                    list.filter(logged_in.bookmarks, fn(b) {
+                      b.post_id != post_id
+                    })
+                  let next_total =
+                    int.max(logged_in.bookmarks_pagination.total - 1, 0)
+                  let next_pagination =
+                    shared.pagination_from_total(
+                      logged_in.bookmarks_pagination.page,
+                      logged_in.bookmarks_pagination.limit,
+                      next_total,
+                    )
+                  case remaining, logged_in.bookmarks_pagination.page > 1 {
+                    [], True -> {
+                      let target_page = logged_in.bookmarks_pagination.page - 1
+                      update_page_query(target_page)
+                      #(
+                        LoggedIn(
+                          LoggedInModel(
+                            ..logged_in,
+                            pending_bookmarks: next_pending,
+                            bookmarks: [],
+                            shared_state: SharedState(
+                              ..logged_in.shared_state,
+                              current_page: target_page,
+                              loading_posts: True,
+                            ),
+                          ),
+                        ),
+                        fetch_bookmarks(target_page),
+                      )
+                    }
+                    _, _ -> #(
+                      LoggedIn(
+                        LoggedInModel(
+                          ..logged_in,
+                          pending_bookmarks: next_pending,
+                          bookmarks: remaining,
+                          bookmarks_pagination: next_pagination,
+                        ),
+                      ),
+                      effect.none(),
+                    )
+                  }
+                }
+                _ -> #(
+                  LoggedIn(
+                    LoggedInModel(..logged_in, pending_bookmarks: next_pending),
+                  ),
+                  effect.none(),
+                )
+              }
+            Error(err) -> {
+              let restored_ids = case
+                list.contains(logged_in.bookmarked_post_ids, post_id)
+              {
+                True -> logged_in.bookmarked_post_ids
+                False -> list.prepend(logged_in.bookmarked_post_ids, post_id)
+              }
+              #(
+                LoggedIn(
+                  LoggedInModel(
+                    ..logged_in,
+                    pending_bookmarks: next_pending,
+                    bookmarked_post_ids: restored_ids,
+                  ),
+                )
+                  |> set_error(rsvp_error_to_string(err)),
+                effect.none(),
+              )
+            }
+          }
+        }
+        Public(_) -> #(model, effect.none())
+      }
     ReportPageMessage(msg) ->
       case msg {
         report.ServerReturnedPendingReports(res) ->
@@ -1820,6 +2139,13 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
               deleting_posts: list.filter(model.deleting_posts, fn(post_id) {
                 post_id != id
               }),
+              bookmarked_post_ids: case int.parse(id) {
+                Ok(parsed_id) ->
+                  list.filter(model.bookmarked_post_ids, fn(post_id) {
+                    post_id != parsed_id
+                  })
+                Error(_) -> model.bookmarked_post_ids
+              },
             ),
           )
         Public(_) -> model
@@ -1870,6 +2196,17 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                     set_loading_posts(model, True),
                     fetch_profile(username, target_page),
                   )
+                }
+                route.Bookmarks -> {
+                  let target_page = case
+                    list.length(logged_in.bookmarks) <= 1
+                    && logged_in.bookmarks_pagination.page > 1
+                  {
+                    True -> logged_in.bookmarks_pagination.page - 1
+                    False -> logged_in.bookmarks_pagination.page
+                  }
+                  update_page_query(target_page)
+                  #(set_loading_posts(model, True), fetch_bookmarks(target_page))
                 }
                 _ -> #(model, effect.none())
               }
@@ -2488,6 +2825,8 @@ fn view_logged_in(model: LoggedInModel) {
             shared_posts: model.shared_state.shared_posts,
             reported_users: model.reported_users,
             deleting_posts: model.deleting_posts,
+            bookmarked_posts: model.bookmarked_post_ids,
+            pending_bookmarks: model.pending_bookmarks,
           ),
         )),
         HomeMessage,
@@ -2521,11 +2860,32 @@ fn view_logged_in(model: LoggedInModel) {
             shared_posts: model.shared_state.shared_posts,
             reported_users: model.reported_users,
             deleting_posts: model.deleting_posts,
+            bookmarked_posts: model.bookmarked_post_ids,
+            pending_bookmarks: model.pending_bookmarks,
           ),
           current_user: model.current_user,
           loading: model.shared_state.loading_posts,
         )),
         ProfileMessage,
+      )
+    route.Bookmarks ->
+      layout(
+        model,
+        bookmarks.view(bookmarks.Model(
+          auth_user: model.current_user,
+          bookmarks: model.bookmarks,
+          pagination: model.bookmarks_pagination,
+          loading: model.shared_state.loading_posts,
+          post_action: component.PostActionModel(
+            reposted_posts: model.reposted_posts,
+            shared_posts: model.shared_state.shared_posts,
+            reported_users: model.reported_users,
+            deleting_posts: model.deleting_posts,
+            bookmarked_posts: model.bookmarked_post_ids,
+            pending_bookmarks: model.pending_bookmarks,
+          ),
+        )),
+        BookmarksMessage,
       )
     route.User(_) ->
       layout(
@@ -2538,6 +2898,8 @@ fn view_logged_in(model: LoggedInModel) {
             shared_posts: model.shared_state.shared_posts,
             reported_users: model.reported_users,
             deleting_posts: model.deleting_posts,
+            bookmarked_posts: model.bookmarked_post_ids,
+            pending_bookmarks: model.pending_bookmarks,
           ),
           loading: model.shared_state.loading_posts,
         )),
@@ -2608,6 +2970,8 @@ fn view_public(model: PublicModel) {
             shared_posts: model.shared_state.shared_posts,
             reported_users: [],
             deleting_posts: [],
+            bookmarked_posts: [],
+            pending_bookmarks: [],
           ),
           loading: model.shared_state.loading_posts,
         )),
@@ -2624,6 +2988,7 @@ fn view_public(model: PublicModel) {
     | route.CreatePost
     | route.Home
     | route.Profile
+    | route.Bookmarks
     | route.NotFound
     | route.Report
     | route.Messages(_) -> element.none()
@@ -2774,6 +3139,47 @@ fn fetch_reported_users() {
 fn delete_post(id: String) {
   let url = "/v1/posts/" <> id
   let handler = rsvp.expect_ok_response(ServerDeletedPost(id, _))
+
+  rsvp.delete(url, json.null(), handler)
+}
+
+fn fetch_bookmarks(page: Int) -> Effect(Message) {
+  let url =
+    "/v1/bookmarks?page="
+    <> int.to_string(page)
+    <> "&limit="
+    <> int.to_string(shared.default_page_size)
+  let handler =
+    rsvp.expect_json(
+      shared.paginated_bookmarks_decoder(),
+      ServerReturnedBookmarks,
+    )
+
+  rsvp.get(url, handler)
+}
+
+fn fetch_bookmarked_post_ids() -> Effect(Message) {
+  let url = "/v1/me/bookmarks/ids"
+  let handler =
+    rsvp.expect_json(
+      shared.bookmarked_post_ids_decoder(),
+      ServerReturnedBookmarkedPostIds,
+    )
+
+  rsvp.get(url, handler)
+}
+
+fn bookmark_post(post_id: Int) -> Effect(Message) {
+  let url = "/v1/posts/" <> int.to_string(post_id) <> "/bookmark"
+  let handler = rsvp.expect_ok_response(ServerBookmarkedPost(post_id:, res: _))
+
+  rsvp.post(url, json.null(), handler)
+}
+
+fn unbookmark_post(post_id: Int) -> Effect(Message) {
+  let url = "/v1/posts/" <> int.to_string(post_id) <> "/bookmark"
+  let handler =
+    rsvp.expect_ok_response(ServerUnbookmarkedPost(post_id:, res: _))
 
   rsvp.delete(url, json.null(), handler)
 }

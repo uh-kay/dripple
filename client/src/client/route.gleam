@@ -16,6 +16,7 @@ pub type Route {
   Activate(token: option.Option(String))
   Following
   Profile
+  Bookmarks
   Report
   Messages(conversation_id: option.Option(Int))
 }
@@ -51,6 +52,7 @@ pub fn get_route() -> Route {
     ["users", username] -> User(username)
     ["activate"] -> Activate(token)
     ["following"] -> Following
+    ["bookmarks"] -> Bookmarks
     ["reports"] -> Report
     ["messages"] -> Messages(option.None)
     ["messages", id] -> Messages(int.parse(id) |> option.from_result)

@@ -1,5 +1,6 @@
 import gleam/http.{Delete, Get, Patch, Post}
 import server/auth
+import server/bookmark
 import server/context.{type Context}
 import server/dm
 import server/follow
@@ -40,6 +41,14 @@ fn api_routes(ctx: Context, req: Request, segments: List(String)) -> Response {
       use ctx, req <- middleware.require_auth(ctx, req)
       report.get_reported_users(ctx, req)
     }
+    Get, ["me", "bookmarks", "ids"] -> {
+      use ctx, req <- middleware.require_auth(ctx, req)
+      bookmark.get_bookmarked_post_ids(ctx, req)
+    }
+    Get, ["bookmarks"] -> {
+      use ctx, req <- middleware.require_auth(ctx, req)
+      bookmark.get_bookmarked_posts(ctx, req)
+    }
     Post, ["register"] -> auth.register(ctx, req)
     Post, ["activate"] -> auth.activate_user(ctx, req)
     Post, ["tokens"] -> {
@@ -70,6 +79,14 @@ fn api_routes(ctx: Context, req: Request, segments: List(String)) -> Response {
     Delete, ["posts", id] -> {
       use ctx, req <- middleware.require_admin_or_owner(ctx, req, id)
       post.delete_post(ctx, req, id)
+    }
+    Post, ["posts", id, "bookmark"] -> {
+      use ctx, req <- middleware.require_auth(ctx, req)
+      bookmark.create_bookmark(ctx, req, id)
+    }
+    Delete, ["posts", id, "bookmark"] -> {
+      use ctx, req <- middleware.require_auth(ctx, req)
+      bookmark.delete_bookmark(ctx, req, id)
     }
     Get, ["users"] -> {
       use ctx, req <- middleware.require_auth(ctx, req)

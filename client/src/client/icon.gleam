@@ -438,3 +438,69 @@ pub fn mail() {
     ],
   )
 }
+
+pub fn bookmark_nav() {
+  svg.svg(
+    [
+      attribute.class("lucide lucide-bookmark-icon lucide-bookmark"),
+      attribute("stroke-linejoin", "round"),
+      attribute("stroke-linecap", "round"),
+      attribute("stroke-width", "2"),
+      attribute("stroke", "currentColor"),
+      attribute("fill", "none"),
+      attribute("viewBox", "0 0 24 24"),
+      attribute("height", "24"),
+      attribute("width", "24"),
+      attribute("xmlns", "http://www.w3.org/2000/svg"),
+    ],
+    [
+      svg.path([attribute("d", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z")]),
+    ],
+  )
+}
+
+pub fn bookmark(attrs: List(attribute.Attribute(a))) {
+  svg.svg(
+    list.append(
+      [
+        attribute.class("lucide lucide-bookmark-icon lucide-bookmark"),
+        attribute("stroke-linejoin", "round"),
+        attribute("stroke-linecap", "round"),
+        attribute("stroke-width", "2"),
+        attribute("stroke", "currentColor"),
+        attribute("fill", "none"),
+        attribute("viewBox", "0 0 24 24"),
+        attribute("height", "20"),
+        attribute("width", "20"),
+        attribute("xmlns", "http://www.w3.org/2000/svg"),
+      ],
+      attrs,
+    ),
+    [
+      svg.path([attribute("d", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z")]),
+    ],
+  )
+}
+
+pub fn bookmark_filled(attrs: List(attribute.Attribute(a))) {
+  svg.svg(
+    list.append(
+      [
+        attribute.class("lucide lucide-bookmark-icon lucide-bookmark"),
+        attribute("stroke-linejoin", "round"),
+        attribute("stroke-linecap", "round"),
+        attribute("stroke-width", "2"),
+        attribute("stroke", "currentColor"),
+        attribute("fill", "currentColor"),
+        attribute("viewBox", "0 0 24 24"),
+        attribute("height", "20"),
+        attribute("width", "20"),
+        attribute("xmlns", "http://www.w3.org/2000/svg"),
+      ],
+      attrs,
+    ),
+    [
+      svg.path([attribute("d", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z")]),
+    ],
+  )
+}

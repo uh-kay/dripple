@@ -577,6 +577,99 @@ pub fn paginated_posts_decoder() -> decode.Decoder(PaginatedPosts) {
   decode.success(PaginatedPosts(posts:, pagination:))
 }
 
+pub type BookmarkedPost {
+  BookmarkedPost(
+    post_id: Int,
+    title: option.Option(String),
+    body: String,
+    link: option.Option(String),
+    image_url: option.Option(String),
+    created_at: Int,
+    bookmarked_at: Int,
+    username: String,
+    author_id: Int,
+    preview: option.Option(LinkPreview),
+  )
+}
+
+pub fn bookmarked_post_to_json(post: BookmarkedPost) -> json.Json {
+  let BookmarkedPost(
+    post_id:,
+    title:,
+    body:,
+    link:,
+    image_url:,
+    created_at:,
+    bookmarked_at:,
+    username:,
+    author_id:,
+    preview:,
+  ) = post
+  json.object([
+    #("post_id", json.int(post_id)),
+    #("title", json.nullable(title, json.string)),
+    #("body", json.string(body)),
+    #("link", json.nullable(link, json.string)),
+    #("image_url", json.nullable(image_url, json.string)),
+    #("created_at", json.int(created_at)),
+    #("bookmarked_at", json.int(bookmarked_at)),
+    #("username", json.string(username)),
+    #("author_id", json.int(author_id)),
+    #("preview", json.nullable(preview, link_preview_to_json)),
+  ])
+}
+
+pub fn bookmarked_post_decoder() -> decode.Decoder(BookmarkedPost) {
+  use post_id <- decode.field("post_id", decode.int)
+  use title <- decode.field("title", decode.optional(decode.string))
+  use body <- decode.field("body", decode.string)
+  use link <- decode.field("link", decode.optional(decode.string))
+  use image_url <- decode.field("image_url", decode.optional(decode.string))
+  use created_at <- decode.field("created_at", decode.int)
+  use bookmarked_at <- decode.field("bookmarked_at", decode.int)
+  use username <- decode.field("username", decode.string)
+  use author_id <- decode.field("author_id", decode.int)
+  use preview <- decode.field("preview", decode.optional(link_preview_decoder()))
+  decode.success(BookmarkedPost(
+    post_id:,
+    title:,
+    body:,
+    link:,
+    image_url:,
+    created_at:,
+    bookmarked_at:,
+    username:,
+    author_id:,
+    preview:,
+  ))
+}
+
+pub type PaginatedBookmarks {
+  PaginatedBookmarks(bookmarks: List(BookmarkedPost), pagination: Pagination)
+}
+
+pub fn paginated_bookmarks_to_json(paginated: PaginatedBookmarks) -> json.Json {
+  let PaginatedBookmarks(bookmarks:, pagination:) = paginated
+  json.object([
+    #("bookmarks", json.array(bookmarks, bookmarked_post_to_json)),
+    #("pagination", pagination_to_json(pagination)),
+  ])
+}
+
+pub fn paginated_bookmarks_decoder() -> decode.Decoder(PaginatedBookmarks) {
+  use bookmarks <- decode.field(
+    "bookmarks",
+    decode.list(bookmarked_post_decoder()),
+  )
+  use pagination <- decode.field("pagination", pagination_decoder())
+  decode.success(PaginatedBookmarks(bookmarks:, pagination:))
+}
+
+pub fn bookmarked_post_ids_decoder() -> decode.Decoder(List(Int)) {
+  use post_ids <- decode.field("post_ids", decode.list(decode.int))
+  decode.success(post_ids)
+}
+
 pub fn decode_error_response() {
   use error <- decode.field("error", decode.string)
   decode.success(error)
