@@ -37,6 +37,10 @@ fn api_routes(ctx: Context, req: Request, segments: List(String)) -> Response {
       use ctx, req <- middleware.require_auth(ctx, req)
       user.get_auth_user_profile(ctx, req)
     }
+    Patch, ["me", "bio"] -> {
+      use ctx, req <- middleware.require_auth(ctx, req)
+      user.update_bio(ctx, req)
+    }
     Get, ["me", "reports"] -> {
       use ctx, req <- middleware.require_auth(ctx, req)
       report.get_reported_users(ctx, req)

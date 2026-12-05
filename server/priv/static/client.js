@@ -163,6 +163,13 @@ class BitArray {
     return this.rawBuffer.length;
   }
 }
+var BitArray$BitArray = (buffer, bitSize, bitOffset) => new BitArray(buffer, bitSize, bitOffset);
+var BitArray$BitArray$data = (bitArray) => {
+  if (bitArray.bitSize % 8 !== 0)
+    throw new globalThis.Error("BitArray$BitArray$data called on un-aligned bit array");
+  const array = bitArray.rawBuffer;
+  return new DataView(array.buffer, array.byteOffset, bitArray.byteSize);
+};
 function bitArrayByteAt(buffer, bitOffset, index) {
   if (bitOffset === 0) {
     return buffer[index] ?? 0;
@@ -620,6 +627,9 @@ var Option$None$const = new None;
 function is_some(option) {
   return !(option instanceof None);
 }
+function is_none(option) {
+  return option instanceof None;
+}
 function to_result(option, e) {
   if (option instanceof Some) {
     let a = option[0];
@@ -728,6 +738,25 @@ function replace(string2, pattern, substitute) {
   let _pipe$1 = identity(_pipe);
   let _pipe$2 = string_replace(_pipe$1, pattern, substitute);
   return identity(_pipe$2);
+}
+function slice(string2, idx, len) {
+  let $ = len <= 0;
+  if ($) {
+    return "";
+  } else {
+    let $1 = idx < 0;
+    if ($1) {
+      let translated_idx = string_length(string2) + idx;
+      let $2 = translated_idx < 0;
+      if ($2) {
+        return "";
+      } else {
+        return string_grapheme_slice(string2, translated_idx, len);
+      }
+    } else {
+      return string_grapheme_slice(string2, idx, len);
+    }
+  }
 }
 function drop_start(string2, num_graphemes) {
   let $ = num_graphemes <= 0;
@@ -987,6 +1016,19 @@ function subfield(field_path, field_decoder, next) {
     let out$1 = $1[0];
     let errors2 = $1[1];
     return [out$1, append2(errors1, errors2)];
+  });
+}
+function at(path, inner) {
+  return new Decoder((data2) => {
+    return index3(path, List$Empty$const, inner.function, data2, (data3, position) => {
+      let $ = inner.function(data3);
+      let default$ = $[0];
+      let _pipe = [
+        default$,
+        prepend(new DecodeError("Field", "Nothing", List$Empty$const), List$Empty$const)
+      ];
+      return push_path(_pipe, reverse(position));
+    });
   });
 }
 function success(data2) {
@@ -1742,6 +1784,25 @@ function find_map(loop$list, loop$fun) {
     }
   }
 }
+function any(loop$list, loop$predicate) {
+  while (true) {
+    let list3 = loop$list;
+    let predicate = loop$predicate;
+    if (list3 instanceof Empty) {
+      return false;
+    } else {
+      let first$1 = list3.head;
+      let rest$1 = list3.tail;
+      let $ = predicate(first$1);
+      if ($) {
+        return $;
+      } else {
+        loop$list = rest$1;
+        loop$predicate = predicate;
+      }
+    }
+  }
+}
 function merge_descendings(loop$list1, loop$list2, loop$compare, loop$acc) {
   while (true) {
     let list1 = loop$list1;
@@ -2380,6 +2441,14 @@ function object(entries) {
 function identity2(x) {
   return x;
 }
+function array(list3) {
+  const array2 = [];
+  while (List$isNonEmpty(list3)) {
+    array2.push(List$NonEmpty$first(list3));
+    list3 = List$NonEmpty$rest(list3);
+  }
+  return array2;
+}
 function do_null() {
   return null;
 }
@@ -2524,6 +2593,14 @@ function nullable(input, inner_type) {
 }
 function object2(entries) {
   return object(entries);
+}
+function preprocessed_array(from2) {
+  return array(from2);
+}
+function array2(entries, inner_type) {
+  let _pipe = entries;
+  let _pipe$1 = map2(_pipe, inner_type);
+  return preprocessed_array(_pipe$1);
 }
 
 // build/dev/javascript/gleam_stdlib/gleam/uri.mjs
@@ -3380,6 +3457,9 @@ function none() {
 function id(value) {
   return attribute2("id", value);
 }
+function title(text) {
+  return attribute2("title", text);
+}
 function href(url) {
   return attribute2("href", url);
 }
@@ -3468,6 +3548,28 @@ function from2(effect) {
   let task = (actions) => {
     let dispatch = actions.dispatch;
     return effect(dispatch);
+  };
+  return new Effect(singleton_list(task), empty2.before_paint, empty2.after_paint);
+}
+function before_paint(effect) {
+  let task = (actions) => {
+    let root = actions.root();
+    let dispatch = actions.dispatch;
+    return effect(dispatch, root);
+  };
+  return new Effect(empty2.synchronous, singleton_list(task), empty2.after_paint);
+}
+function after_paint(effect) {
+  let task = (actions) => {
+    let root = actions.root();
+    let dispatch = actions.dispatch;
+    return effect(dispatch, root);
+  };
+  return new Effect(empty2.synchronous, empty2.before_paint, singleton_list(task));
+}
+function event2(name2, data2) {
+  let task = (actions) => {
+    return actions.emit(name2, data2);
   };
   return new Effect(singleton_list(task), empty2.before_paint, empty2.after_paint);
 }
@@ -3769,6 +3871,9 @@ function h2(attrs, children) {
 function h3(attrs, children) {
   return element2("h3", attrs, children);
 }
+function main(attrs, children) {
+  return element2("main", attrs, children);
+}
 function nav(attrs, children) {
   return element2("nav", attrs, children);
 }
@@ -4003,12 +4108,12 @@ class PropertyChanged extends CustomType {
 }
 var ServerMessage$isPropertyChanged = (value2) => value2 instanceof PropertyChanged;
 class EventFired extends CustomType {
-  constructor(kind, path, name2, event2) {
+  constructor(kind, path, name2, event3) {
     super();
     this.kind = kind;
     this.path = path;
     this.name = name2;
-    this.event = event2;
+    this.event = event3;
   }
 }
 var ServerMessage$isEventFired = (value2) => value2 instanceof EventFired;
@@ -4165,8 +4270,8 @@ function add2(parent, index5, key) {
 function subtree(path) {
   return new Subtree(path);
 }
-function event2(path, event3) {
-  return do_to_string(false, path, prepend(separator_event, prepend(event3, empty_list)));
+function event3(path, event4) {
+  return do_to_string(false, path, prepend(separator_event, prepend(event4, empty_list)));
 }
 function child(path) {
   return do_to_string(false, path, empty_list);
@@ -4235,7 +4340,7 @@ function new$4() {
   return new Cache(new_events(), empty3(), empty3(), empty_list, empty_list);
 }
 function do_add_event(handlers, path, name2, handler) {
-  return insert2(handlers, event2(path, name2), handler);
+  return insert2(handlers, event3(path, name2), handler);
 }
 function add_attributes(handlers, path, attributes) {
   return fold2(attributes, handlers, (events, attribute3) => {
@@ -4411,7 +4516,7 @@ function add_event(events2, path, name2, handler) {
   return new Events(handlers, events2.children);
 }
 function do_remove_event(handlers, path, name2) {
-  return remove(handlers, event2(path, name2));
+  return remove(handlers, event3(path, name2));
 }
 function remove_event(events2, path, name2) {
   let handlers = do_remove_event(events2.handlers, path, name2);
@@ -4570,12 +4675,12 @@ function get_handler(loop$events, loop$path, loop$mapper) {
     }
   }
 }
-function decode2(cache, path, name2, event3) {
+function decode2(cache, path, name2, event4) {
   let parts = split_subtree_path(path + separator_event + name2);
   let $ = get_handler(cache.events, parts, identity3);
   if ($ instanceof Ok2) {
     let handler = $[0];
-    let $1 = run(event3, handler);
+    let $1 = run(event4, handler);
     if ($1 instanceof Ok2) {
       let handler$1 = $1[0];
       return new DecodedEvent(path, handler$1);
@@ -4586,18 +4691,18 @@ function decode2(cache, path, name2, event3) {
     return new DispatchedEvent(path);
   }
 }
-function dispatch(cache, event3) {
-  let next_dispatched_paths = prepend(event3.path, cache.next_dispatched_paths);
+function dispatch(cache, event4) {
+  let next_dispatched_paths = prepend(event4.path, cache.next_dispatched_paths);
   let cache$1 = new Cache(cache.events, cache.vdoms, cache.old_vdoms, cache.dispatched_paths, next_dispatched_paths);
-  if (event3 instanceof DecodedEvent) {
-    let handler = event3.handler;
+  if (event4 instanceof DecodedEvent) {
+    let handler = event4.handler;
     return [cache$1, new Ok2(handler)];
   } else {
     return [cache$1, error_nil];
   }
 }
-function handle(cache, path, name2, event3) {
-  let _pipe = decode2(cache, path, name2, event3);
+function handle(cache, path, name2, event4) {
+  let _pipe = decode2(cache, path, name2, event4);
   return ((_capture) => {
     return dispatch(cache, _capture);
   })(_pipe);
@@ -5687,7 +5792,7 @@ var SUPPORTS_MOVE_BEFORE = !!globalThis.HTMLElement?.prototype?.moveBefore;
 
 // build/dev/javascript/lustre/lustre/vdom/reconciler.ffi.mjs
 var setTimeout2 = globalThis.setTimeout;
-var clearTimeout = globalThis.clearTimeout;
+var clearTimeout2 = globalThis.clearTimeout;
 var createElementNS = (ns, name2) => globalThis.document.createElementNS(ns, name2);
 var createTextNode = (data2) => globalThis.document.createTextNode(data2);
 var createComment = (data2) => globalThis.document.createComment(data2);
@@ -5890,7 +5995,7 @@ class Reconciler {
     const { debouncers, children } = node;
     for (const { timeout } of debouncers.values()) {
       if (timeout) {
-        clearTimeout(timeout);
+        clearTimeout2(timeout);
       }
     }
     debouncers.clear();
@@ -6020,7 +6125,7 @@ class Reconciler {
         addEventListener(node, name2, handleEvent, { passive });
         this.#updateDebounceThrottle(throttles, name2, throttleDelay);
         this.#updateDebounceThrottle(debouncers, name2, debounceDelay);
-        handlers.set(name2, (event3) => this.#handleEvent(attribute3, event3));
+        handlers.set(name2, (event4) => this.#handleEvent(attribute3, event4));
         break;
       }
     }
@@ -6036,13 +6141,13 @@ class Reconciler {
     } else if (debounceOrThrottle) {
       const { timeout } = debounceOrThrottle;
       if (timeout) {
-        clearTimeout(timeout);
+        clearTimeout2(timeout);
       }
       map11.delete(name2);
     }
   }
-  #handleEvent(attribute3, event3) {
-    const { currentTarget, type } = event3;
+  #handleEvent(attribute3, event4) {
+    const { currentTarget, type } = event4;
     const { debouncers, throttles } = currentTarget[meta];
     const path = getPath(currentTarget);
     const {
@@ -6051,37 +6156,37 @@ class Reconciler {
       include
     } = attribute3;
     if (prevent.kind === always_kind)
-      event3.preventDefault();
+      event4.preventDefault();
     if (stop.kind === always_kind)
-      event3.stopPropagation();
+      event4.stopPropagation();
     if (type === "submit") {
-      event3.detail ??= {};
-      event3.detail.formData = [
-        ...new FormData(event3.target, event3.submitter).entries()
+      event4.detail ??= {};
+      event4.detail.formData = [
+        ...new FormData(event4.target, event4.submitter).entries()
       ];
     }
-    const data2 = this.#decodeEvent(event3, path, type, include);
+    const data2 = this.#decodeEvent(event4, path, type, include);
     const throttle = throttles.get(type);
     if (throttle) {
       const now = Date.now();
       const last = throttle.last || 0;
       if (now > last + throttle.delay) {
         throttle.last = now;
-        throttle.lastEvent = event3;
-        this.#dispatch(event3, data2);
+        throttle.lastEvent = event4;
+        this.#dispatch(event4, data2);
       }
     }
     const debounce = debouncers.get(type);
     if (debounce) {
-      clearTimeout(debounce.timeout);
+      clearTimeout2(debounce.timeout);
       debounce.timeout = setTimeout2(() => {
-        if (event3 === throttles.get(type)?.lastEvent)
+        if (event4 === throttles.get(type)?.lastEvent)
           return;
-        this.#dispatch(event3, data2);
+        this.#dispatch(event4, data2);
       }, debounce.delay);
     }
     if (!throttle && !debounce) {
-      this.#dispatch(event3, data2);
+      this.#dispatch(event4, data2);
     }
   }
 }
@@ -6092,10 +6197,10 @@ var markerComment = (marker, key) => {
     return ` ${marker} `;
   }
 };
-var handleEvent = (event3) => {
-  const { currentTarget, type } = event3;
+var handleEvent = (event4) => {
+  const { currentTarget, type } = event4;
   const handler = currentTarget[meta].handlers.get(type);
-  handler(event3);
+  handler(event4);
 };
 var syncedBooleanAttribute = (name2) => {
   return {
@@ -6350,33 +6455,33 @@ class Runtime {
     this.#model = model;
     this.#view = view;
     this.#update = update2;
-    this.root.addEventListener("context-request", (event3) => {
-      if (!(event3.context && event3.callback))
+    this.root.addEventListener("context-request", (event4) => {
+      if (!(event4.context && event4.callback))
         return;
-      if (!this.#contexts.has(event3.context))
+      if (!this.#contexts.has(event4.context))
         return;
-      event3.stopImmediatePropagation();
-      const context = this.#contexts.get(event3.context);
-      if (event3.subscribe) {
+      event4.stopImmediatePropagation();
+      const context = this.#contexts.get(event4.context);
+      if (event4.subscribe) {
         const unsubscribe2 = () => {
-          context.subscribers = context.subscribers.filter((subscriber) => subscriber !== event3.callback);
+          context.subscribers = context.subscribers.filter((subscriber) => subscriber !== event4.callback);
         };
-        context.subscribers.push([event3.callback, unsubscribe2]);
-        event3.callback(context.value, unsubscribe2);
+        context.subscribers.push([event4.callback, unsubscribe2]);
+        event4.callback(context.value, unsubscribe2);
       } else {
-        event3.callback(context.value);
+        event4.callback(context.value);
       }
     });
-    const decodeEvent = (event3, path, name2) => decode2(this.#cache, path, name2, event3);
-    const dispatch2 = (event3, data2) => {
+    const decodeEvent = (event4, path, name2) => decode2(this.#cache, path, name2, event4);
+    const dispatch2 = (event4, data2) => {
       const [cache, result] = dispatch(this.#cache, data2);
       this.#cache = cache;
       if (Result$isOk(result)) {
         const handler = Result$Ok$0(result);
         if (handler.stop_propagation)
-          event3.stopPropagation();
+          event4.stopPropagation();
         if (handler.prevent_default)
-          event3.preventDefault();
+          event4.preventDefault();
         this.dispatch(handler.message, false);
       }
     };
@@ -6397,9 +6502,9 @@ class Runtime {
       this.#handleEffects(effects);
     }
   }
-  emit(event3, data2) {
+  emit(event4, data2) {
     const target2 = this.root.host ?? this.root;
-    target2.dispatchEvent(new LustreEvent(event3, data2));
+    target2.dispatchEvent(new LustreEvent(event4, data2));
   }
   provide(key, value2) {
     if (!this.#contexts.has(key)) {
@@ -6465,7 +6570,7 @@ class Runtime {
   #renderTimer = null;
   #actions = {
     dispatch: (message) => this.dispatch(message),
-    emit: (event3, data2) => this.emit(event3, data2),
+    emit: (event4, data2) => this.emit(event4, data2),
     select: () => {},
     root: () => this.root,
     provide: (key, value2) => this.provide(key, value2),
@@ -6562,8 +6667,8 @@ class Spa {
   dispatch(message) {
     this.#runtime.dispatch(message);
   }
-  emit(event3, data2) {
-    this.#runtime.emit(event3, data2);
+  emit(event4, data2) {
+    this.#runtime.emit(event4, data2);
   }
 }
 var start = ({ init, update: update2, view }, selector, flags) => {
@@ -6692,8 +6797,8 @@ class Runtime2 {
       }
       return this.#dispatch(Result$Ok$0(result));
     } else if (ServerMessage$isEventFired(message)) {
-      const { path, name: name2, event: event3 } = message2;
-      const [cache, result] = handle(this.#cache, path, name2, event3);
+      const { path, name: name2, event: event4 } = message2;
+      const [cache, result] = handle(this.#cache, path, name2, event4);
       this.#cache = cache;
       if (!Result$isOk(result)) {
         return this.#vdom;
@@ -6770,359 +6875,6 @@ function start4(app, selector, arguments$) {
   return guard(!is_browser(), new Error2(Error$NotABrowser$const), () => {
     return start(app, selector, arguments$);
   });
-}
-// build/dev/javascript/plinth/clipboard_ffi.mjs
-async function writeText(clipText) {
-  try {
-    return Result$Ok(await globalThis.navigator.clipboard.writeText(clipText));
-  } catch (error) {
-    return Result$Error(error.toString());
-  }
-}
-
-// build/dev/javascript/gleam_http/gleam/http/request.mjs
-class Request extends CustomType {
-  constructor(method2, headers, body, scheme, host, port, path, query) {
-    super();
-    this.method = method2;
-    this.headers = headers;
-    this.body = body;
-    this.scheme = scheme;
-    this.host = host;
-    this.port = port;
-    this.path = path;
-    this.query = query;
-  }
-}
-function to_uri(request) {
-  return new Uri(new Some(scheme_to_string(request.scheme)), Option$None$const, new Some(request.host), request.port, request.path, request.query, Option$None$const);
-}
-function from_uri(uri) {
-  return try$((() => {
-    let _pipe = uri.scheme;
-    let _pipe$1 = unwrap(_pipe, "");
-    return scheme_from_string(_pipe$1);
-  })(), (scheme) => {
-    return try$((() => {
-      let _pipe = uri.host;
-      return to_result(_pipe, undefined);
-    })(), (host) => {
-      let req = new Request(Method$Get$const, List$Empty$const, "", scheme, host, uri.port, uri.path, uri.query);
-      return new Ok2(req);
-    });
-  });
-}
-function set_header2(request, key, value2) {
-  let headers = key_set(request.headers, lowercase(key), value2);
-  return new Request(request.method, headers, request.body, request.scheme, request.host, request.port, request.path, request.query);
-}
-function set_body2(req, body) {
-  return new Request(req.method, req.headers, body, req.scheme, req.host, req.port, req.path, req.query);
-}
-function set_method(req, method2) {
-  return new Request(method2, req.headers, req.body, req.scheme, req.host, req.port, req.path, req.query);
-}
-// build/dev/javascript/gleam_fetch/gleam_fetch_ffi.mjs
-async function raw_send(request) {
-  try {
-    return Result$Ok(await fetch(request));
-  } catch (error) {
-    return Result$Error(FetchError$NetworkError(error.toString()));
-  }
-}
-function from_fetch_response(response) {
-  let headers = [...response.headers].reverse();
-  return Response$Response(response.status, arrayToList2(headers), response);
-}
-function request_common(request) {
-  let url = to_string3(to_uri(request));
-  let method2 = method_to_string(request.method).toUpperCase();
-  let options = {
-    headers: make_headers(request.headers),
-    method: method2
-  };
-  return [url, options];
-}
-function to_fetch_request(request) {
-  let [url, options] = request_common(request);
-  if (options.method !== "GET" && options.method !== "HEAD")
-    options.body = request.body;
-  return new globalThis.Request(url, options);
-}
-function make_headers(headersList) {
-  let headers = new globalThis.Headers;
-  for (let [k, v] of headersList)
-    headers.append(k.toLowerCase(), v);
-  return headers;
-}
-async function read_text_body(response) {
-  let body;
-  try {
-    body = await response.body.text();
-  } catch (error) {
-    return Result$Error(FetchError$UnableToReadBody());
-  }
-  return Result$Ok(map6(response, () => body));
-}
-function arrayToList2(array3) {
-  let list4 = List$Empty();
-  for (const element4 of array3) {
-    list4 = List$NonEmpty(element4, list4);
-  }
-  return list4;
-}
-
-// build/dev/javascript/gleam_fetch/gleam/fetch.mjs
-class NetworkError extends CustomType {
-  constructor($0) {
-    super();
-    this[0] = $0;
-  }
-}
-var FetchError$NetworkError = ($0) => new NetworkError($0);
-class UnableToReadBody extends CustomType {
-}
-var FetchError$UnableToReadBody$const = new UnableToReadBody;
-var FetchError$UnableToReadBody = () => FetchError$UnableToReadBody$const;
-class InvalidJsonBody extends CustomType {
-}
-var FetchError$InvalidJsonBody$const = new InvalidJsonBody;
-function send2(request) {
-  let _pipe = request;
-  let _pipe$1 = to_fetch_request(_pipe);
-  let _pipe$2 = raw_send(_pipe$1);
-  return try_await(_pipe$2, (resp) => {
-    return resolve(new Ok2(from_fetch_response(resp)));
-  });
-}
-
-// build/dev/javascript/gleam_stdlib/gleam/pair.mjs
-function new$5(first, second) {
-  return [first, second];
-}
-// build/dev/javascript/rsvp/rsvp.ffi.mjs
-var from_relative_url = (url_string) => {
-  if (!globalThis.location)
-    return new Error2(undefined);
-  const url = new URL(url_string, globalThis.location.href);
-  const uri = uri_from_url(url);
-  return new Ok2(uri);
-};
-var uri_from_url = (url) => {
-  const optional2 = (value2) => value2 ? new Some(value2) : new None;
-  return new Uri(optional2(url.protocol?.slice(0, -1)), new None, optional2(url.hostname), optional2(url.port && Number(url.port)), url.pathname, optional2(url.search?.slice(1)), optional2(url.hash?.slice(1)));
-};
-
-// build/dev/javascript/rsvp/rsvp.mjs
-class BadBody extends CustomType {
-}
-var Error$BadBody$const = new BadBody;
-class BadUrl extends CustomType {
-  constructor($0) {
-    super();
-    this[0] = $0;
-  }
-}
-class HttpError extends CustomType {
-  constructor($0) {
-    super();
-    this[0] = $0;
-  }
-}
-class JsonError extends CustomType {
-  constructor($0) {
-    super();
-    this[0] = $0;
-  }
-}
-class NetworkError2 extends CustomType {
-}
-var Error$NetworkError$const = new NetworkError2;
-class UnhandledResponse extends CustomType {
-  constructor($0) {
-    super();
-    this[0] = $0;
-  }
-}
-class Handler2 extends CustomType {
-  constructor(run2) {
-    super();
-    this.run = run2;
-  }
-}
-function decode_json_body(response, decoder) {
-  let _pipe = response.body;
-  let _pipe$1 = parse2(_pipe, decoder);
-  return map_error(_pipe$1, (var0) => {
-    return new JsonError(var0);
-  });
-}
-function expect_ok_response(handler) {
-  return new Handler2((result) => {
-    return handler(try$(result, (response) => {
-      let $ = response.status;
-      let code = $;
-      if (code >= 200 && code < 300) {
-        return new Ok2(response);
-      } else {
-        let code$1 = $;
-        if (code$1 >= 400 && code$1 < 600) {
-          return new Error2(new HttpError(response));
-        } else {
-          return new Error2(new UnhandledResponse(response));
-        }
-      }
-    }));
-  });
-}
-function expect_json_response(handler) {
-  return expect_ok_response((result) => {
-    return handler(try$(result, (response) => {
-      let $ = get_header(response, "content-type");
-      if ($ instanceof Ok2) {
-        let $1 = $[0];
-        if ($1 === "application/json") {
-          return new Ok2(response);
-        } else if ($1.startsWith("application/json;")) {
-          return new Ok2(response);
-        } else {
-          return new Error2(new UnhandledResponse(response));
-        }
-      } else {
-        return new Error2(new UnhandledResponse(response));
-      }
-    }));
-  });
-}
-function expect_json(decoder, handler) {
-  return expect_json_response((result) => {
-    let _pipe = result;
-    let _pipe$1 = try$(_pipe, (_capture) => {
-      return decode_json_body(_capture, decoder);
-    });
-    return handler(_pipe$1);
-  });
-}
-function reject(err, handler) {
-  return from2((dispatch2) => {
-    let _pipe = new Error2(err);
-    let _pipe$1 = handler.run(_pipe);
-    return dispatch2(_pipe$1);
-  });
-}
-function do_send(request, handler) {
-  return from2((dispatch2) => {
-    let _pipe = send2(request);
-    let _pipe$1 = try_await(_pipe, read_text_body);
-    let _pipe$2 = map_promise(_pipe$1, (_capture) => {
-      return map_error(_capture, (error) => {
-        if (error instanceof NetworkError) {
-          return Error$NetworkError$const;
-        } else if (error instanceof UnableToReadBody) {
-          return Error$BadBody$const;
-        } else {
-          return Error$BadBody$const;
-        }
-      });
-    });
-    let _pipe$3 = rescue(_pipe$2, (_) => {
-      return new Error2(Error$NetworkError$const);
-    });
-    let _pipe$4 = map_promise(_pipe$3, handler.run);
-    tap(_pipe$4, dispatch2);
-    return;
-  });
-}
-function send3(request, handler) {
-  return do_send(request, handler);
-}
-function to_uri2(uri_string) {
-  let _block;
-  if (uri_string.startsWith("./")) {
-    _block = from_relative_url(uri_string);
-  } else if (uri_string.charCodeAt(0) === 47) {
-    _block = from_relative_url(uri_string);
-  } else {
-    _block = parse3(uri_string);
-  }
-  let _pipe = _block;
-  return replace_error(_pipe, new BadUrl(uri_string));
-}
-function get3(url, handler) {
-  let $ = to_uri2(url);
-  if ($ instanceof Ok2) {
-    let uri = $[0];
-    let $1 = from_uri(uri);
-    if ($1 instanceof Ok2) {
-      let request = $1[0];
-      return send3(request, handler);
-    } else {
-      return reject(new BadUrl(url), handler);
-    }
-  } else {
-    let err = $[0];
-    return reject(err, handler);
-  }
-}
-function post(url, body, handler) {
-  let $ = to_uri2(url);
-  if ($ instanceof Ok2) {
-    let uri = $[0];
-    let $1 = from_uri(uri);
-    if ($1 instanceof Ok2) {
-      let request = $1[0];
-      let _pipe = request;
-      let _pipe$1 = set_method(_pipe, Method$Post$const);
-      let _pipe$2 = set_header2(_pipe$1, "content-type", "application/json");
-      let _pipe$3 = set_body2(_pipe$2, to_string2(body));
-      return send3(_pipe$3, handler);
-    } else {
-      return reject(new BadUrl(url), handler);
-    }
-  } else {
-    let err = $[0];
-    return reject(err, handler);
-  }
-}
-function patch(url, body, handler) {
-  let $ = to_uri2(url);
-  if ($ instanceof Ok2) {
-    let uri = $[0];
-    let $1 = from_uri(uri);
-    if ($1 instanceof Ok2) {
-      let request = $1[0];
-      let _pipe = request;
-      let _pipe$1 = set_method(_pipe, Method$Patch$const);
-      let _pipe$2 = set_header2(_pipe$1, "content-type", "application/json");
-      let _pipe$3 = set_body2(_pipe$2, to_string2(body));
-      return send3(_pipe$3, handler);
-    } else {
-      return reject(new BadUrl(url), handler);
-    }
-  } else {
-    let err = $[0];
-    return reject(err, handler);
-  }
-}
-function delete$2(url, body, handler) {
-  let $ = to_uri2(url);
-  if ($ instanceof Ok2) {
-    let uri = $[0];
-    let $1 = from_uri(uri);
-    if ($1 instanceof Ok2) {
-      let request = $1[0];
-      let _pipe = request;
-      let _pipe$1 = set_method(_pipe, Method$Delete$const);
-      let _pipe$2 = set_header2(_pipe$1, "content-type", "application/json");
-      let _pipe$3 = set_body2(_pipe$2, to_string2(body));
-      return send3(_pipe$3, handler);
-    } else {
-      return reject(new BadUrl(url), handler);
-    }
-  } else {
-    let err = $[0];
-    return reject(err, handler);
-  }
 }
 // build/dev/javascript/gleam_time/gleam/time/duration.mjs
 class Duration extends CustomType {
@@ -7378,6 +7130,1668 @@ function to_calendar(timestamp, offset) {
 function from_unix_seconds(seconds2) {
   return new Timestamp(seconds2, 0);
 }
+// build/dev/javascript/off_topic/off_topic/component.mjs
+class FormAssociated extends CustomType {
+}
+var Option$FormAssociated$const = new FormAssociated;
+
+// build/dev/javascript/off_topic/off_topic/internal/utils_ffi.mjs
+function resolveElement(target2, root2) {
+  if (target2 instanceof EventTarget)
+    return target2;
+  if (target2 === "root" || target2 === ":scope")
+    return root2;
+  if (target2 === "host")
+    return root2?.host;
+  if (target2 === "document")
+    return document;
+  if (target2 === "window")
+    return window;
+  if (!root2)
+    root2 = document;
+  return root2 instanceof Element && root2.matches(target2) ? root2 : root2.querySelector(target2);
+}
+
+// build/dev/javascript/off_topic/off_topic/internal/subscriptions_ffi.mjs
+function on(target2, eventName, dispatch2, root2) {
+  const element4 = resolveElement(target2, root2);
+  if (!element4)
+    throw new Error("invalid target");
+  element4.addEventListener(eventName, dispatch2, { passive: true });
+  return () => element4.removeEventListener(eventName, dispatch2);
+}
+var online = enter_exit(window, "online", "offline", () => navigator.onLine);
+var window_hover = enter_exit(document.documentElement, "pointerenter", "pointerleave", () => document.documentElement.matches(":hover"));
+var local_storage = storage(localStorage);
+var session_storage = storage(sessionStorage);
+function storage(storage2) {
+  return (key, dispatch2) => {
+    const value2 = storage2.getItem(key);
+    dispatch2(value2 !== null, value2 ?? "");
+    const handler = (event4) => {
+      if (event4.storageArea === storage2 && event4.key === key) {
+        const v = event4.newValue;
+        dispatch2(v !== null, v ?? "");
+      }
+    };
+    return on(window, "storage", handler);
+  };
+}
+function enter_exit(target2, enterEvent, exitEvent, getValue) {
+  return (dispatch2) => {
+    dispatch2(getValue());
+    const enter = () => dispatch2(true);
+    const leave = () => dispatch2(false);
+    target2.addEventListener(enterEvent, enter);
+    target2.addEventListener(exitEvent, leave);
+    return () => {
+      target2.removeEventListener(enterEvent, enter);
+      target2.removeEventListener(exitEvent, leave);
+    };
+  };
+}
+var ws_registry = new Map;
+function ws_open(url) {
+  const existing = ws_registry.get(url);
+  if (existing)
+    return existing;
+  const entry = { ws: null, listeners: new Set, timer: null };
+  ws_registry.set(url, entry);
+  ws_connect(url, entry);
+  return entry;
+}
+function ws_connect(url, entry) {
+  const ws = new WebSocket(url);
+  entry.ws = ws;
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    for (const { on_open } of entry.listeners)
+      on_open();
+  };
+  ws.onmessage = (event4) => {
+    for (const { on_text, on_binary } of entry.listeners) {
+      if (typeof event4.data === "string") {
+        on_text(event4.data);
+      } else {
+        on_binary(BitArray$BitArray(new Uint8Array(event4.data)));
+      }
+    }
+  };
+  ws.onclose = (event4) => {
+    const msg = event4.reason || `${event4.code}`;
+    for (const { on_error } of entry.listeners)
+      on_error(msg);
+    if (entry.listeners.size > 0) {
+      entry.timer = setTimeout(() => ws_connect(url, entry), 3000);
+    }
+  };
+}
+function websocket(url, on_open, on_text, on_binary, on_error) {
+  const entry = ws_open(url);
+  const listener = { on_open, on_text, on_binary, on_error };
+  entry.listeners.add(listener);
+  return () => {
+    entry.listeners.delete(listener);
+    if (entry.listeners.size === 0) {
+      clearTimeout(entry.timer);
+      entry.ws?.close(1000);
+      ws_registry.delete(url);
+    }
+  };
+}
+function websocket_send_text(url, text4) {
+  const entry = ws_registry.get(url);
+  if (entry?.ws?.readyState === WebSocket.OPEN)
+    entry.ws.send(text4);
+}
+function websocket_send_binary(url, bytes) {
+  const entry = ws_registry.get(url);
+  if (entry?.ws?.readyState === WebSocket.OPEN)
+    entry.ws.send(BitArray$BitArray$data(bytes));
+}
+
+// build/dev/javascript/gleam_stdlib/gleam/pair.mjs
+function new$5(first, second) {
+  return [first, second];
+}
+
+// build/dev/javascript/lustre/lustre/event.mjs
+function emit2(event4, data2) {
+  return event2(event4, data2);
+}
+function on2(name2, handler) {
+  return event(name2, map3(handler, (message) => {
+    return new Handler(false, false, message);
+  }), empty_list, never, never, 0, 0);
+}
+function prevent_default(event4) {
+  if (event4 instanceof Event2) {
+    return new Event2(event4.kind, event4.name, event4.handler, event4.include, always, event4.stop_propagation, event4.debounce, event4.throttle);
+  } else {
+    return event4;
+  }
+}
+function on_click(message) {
+  return on2("click", success(message));
+}
+function on_input(message) {
+  return on2("input", subfield(prepend("target", prepend("value", List$Empty$const)), string3, (value2) => {
+    return success(message(value2));
+  }));
+}
+function formdata_decoder() {
+  let string_value_decoder = field(0, string3, (key) => {
+    return field(1, one_of(map3(string3, (var0) => {
+      return new Ok2(var0);
+    }), prepend(success(error_nil), List$Empty$const)), (value2) => {
+      let _pipe2 = value2;
+      let _pipe$12 = map4(_pipe2, (_capture) => {
+        return new$5(key, _capture);
+      });
+      return success(_pipe$12);
+    });
+  });
+  let _pipe = string_value_decoder;
+  let _pipe$1 = list2(_pipe);
+  return map3(_pipe$1, values2);
+}
+function on_submit(message) {
+  let _pipe = on2("submit", subfield(prepend("detail", prepend("formData", List$Empty$const)), formdata_decoder(), (formdata) => {
+    let _pipe2 = formdata;
+    let _pipe$1 = message(_pipe2);
+    return success(_pipe$1);
+  }));
+  return prevent_default(_pipe);
+}
+function on_focus(message) {
+  return on2("focus", success(message));
+}
+function on_blur(message) {
+  return on2("blur", success(message));
+}
+
+// build/dev/javascript/lustre/lustre/server_component.mjs
+class WebSocket2 extends CustomType {
+}
+var TransportMethod$WebSocket$const = new WebSocket2;
+class ServerSentEvents extends CustomType {
+}
+var TransportMethod$ServerSentEvents$const = new ServerSentEvents;
+class Polling extends CustomType {
+}
+var TransportMethod$Polling$const = new Polling;
+function include(event4, properties) {
+  if (event4 instanceof Event2) {
+    return new Event2(event4.kind, event4.name, event4.handler, properties, event4.prevent_default, event4.stop_propagation, event4.debounce, event4.throttle);
+  } else {
+    return event4;
+  }
+}
+
+// build/dev/javascript/off_topic/off_topic_ffi.mjs
+function send_after(timeout, message, dispatch2) {
+  return setTimeout(dispatch2, timeout, message);
+}
+function now_ms() {
+  return Date.now();
+}
+
+// build/dev/javascript/off_topic/off_topic/internal/runtime.mjs
+class RequestAnimationFrame extends CustomType {
+  constructor(callback) {
+    super();
+    this.callback = callback;
+  }
+}
+
+class Simple extends CustomType {
+  constructor(start5, config) {
+    super();
+    this.start = start5;
+    this.config = config;
+  }
+}
+
+class Element3 extends CustomType {
+  constructor(start5, config) {
+    super();
+    this.start = start5;
+    this.config = config;
+  }
+}
+
+class Remote extends CustomType {
+  constructor(name2, params, decoder, config) {
+    super();
+    this.name = name2;
+    this.params = params;
+    this.decoder = decoder;
+    this.config = config;
+  }
+}
+
+class Batch2 extends CustomType {
+  constructor(subscriptions) {
+    super();
+    this.subscriptions = subscriptions;
+  }
+}
+
+class Config3 extends CustomType {
+  constructor(dependencies, throttle, delay, include2) {
+    super();
+    this.dependencies = dependencies;
+    this.throttle = throttle;
+    this.delay = delay;
+    this.include = include2;
+  }
+}
+
+class Model extends CustomType {
+  constructor(tick2, app, mounted, state, connected_clients) {
+    super();
+    this.tick = tick2;
+    this.app = app;
+    this.mounted = mounted;
+    this.state = state;
+    this.connected_clients = connected_clients;
+  }
+}
+
+class ClientRuntimeMounted extends CustomType {
+}
+var Message$ClientRuntimeMounted$const = new ClientRuntimeMounted;
+
+class GotAppMessage extends CustomType {
+  constructor(message) {
+    super();
+    this.message = message;
+  }
+}
+
+class SubscriptionStarted extends CustomType {
+  constructor(tick2, path, cleanup) {
+    super();
+    this.tick = tick2;
+    this.path = path;
+    this.cleanup = cleanup;
+  }
+}
+
+class RemoteSubscriptionSentMessage extends CustomType {
+  constructor(tick2, path, message) {
+    super();
+    this.tick = tick2;
+    this.path = path;
+    this.message = message;
+  }
+}
+
+class SubscriptionSentDeferredMessage extends CustomType {
+  constructor(tick2, path, message, ts) {
+    super();
+    this.tick = tick2;
+    this.path = path;
+    this.message = message;
+    this.ts = ts;
+  }
+}
+
+class DelayTimeoutElapsed extends CustomType {
+  constructor(tick2, path, delay_tick, message) {
+    super();
+    this.tick = tick2;
+    this.path = path;
+    this.delay_tick = delay_tick;
+    this.message = message;
+  }
+}
+
+class AnimationFrameTriggered extends CustomType {
+  constructor(tick2, path) {
+    super();
+    this.tick = tick2;
+    this.path = path;
+  }
+}
+
+class ComponentConnected extends CustomType {
+  constructor(forward) {
+    super();
+    this.forward = forward;
+  }
+}
+class Running2 extends CustomType {
+  constructor(tick2, config, cleanup, last_fired, delay_tick) {
+    super();
+    this.tick = tick2;
+    this.config = config;
+    this.cleanup = cleanup;
+    this.last_fired = last_fired;
+    this.delay_tick = delay_tick;
+  }
+}
+
+class Animating extends CustomType {
+  constructor(tick2, callback) {
+    super();
+    this.tick = tick2;
+    this.callback = callback;
+  }
+}
+
+class Listening extends CustomType {
+  constructor(tick2, config, name2, params, decoder) {
+    super();
+    this.tick = tick2;
+    this.config = config;
+    this.name = name2;
+    this.params = params;
+    this.decoder = decoder;
+  }
+}
+
+class Group extends CustomType {
+  constructor(group2) {
+    super();
+    this.group = group2;
+  }
+}
+
+class Immediate extends CustomType {
+  constructor(message) {
+    super();
+    this.message = message;
+  }
+}
+
+class Delayed extends CustomType {
+  constructor(message, delay, delay_tick) {
+    super();
+    this.message = message;
+    this.delay = delay;
+    this.delay_tick = delay_tick;
+  }
+}
+function config(dependencies) {
+  return new Config3(dependencies, 0, 0, List$Empty$const);
+}
+function none4() {
+  return new Batch2(List$Empty$const);
+}
+function from3(dependencies, callback) {
+  return new Simple(callback, config(dependencies));
+}
+function effect(sync_effect, app_effect) {
+  return batch(prepend(sync_effect, prepend(map8(app_effect, (var0) => {
+    return new GotAppMessage(var0);
+  }), List$Empty$const)));
+}
+function after(ms, message) {
+  return from2((dispatch2) => {
+    let $ = send_after(ms, message, dispatch2);
+    return;
+  });
+}
+function at2(loop$list, loop$index) {
+  while (true) {
+    let list4 = loop$list;
+    let index5 = loop$index;
+    if (list4 instanceof Empty) {
+      return new Error2(undefined);
+    } else if (index5 <= 0) {
+      let first = list4.head;
+      return new Ok2(first);
+    } else {
+      let rest = list4.tail;
+      loop$list = rest;
+      loop$index = index5 - 1;
+    }
+  }
+}
+function get3(state, path) {
+  if (path instanceof Empty) {
+    return new Ok2(state);
+  } else if (state instanceof Group) {
+    let index5 = path.head;
+    let rest = path.tail;
+    let children = state.group;
+    return try$(at2(children, index5), (_capture) => {
+      return get3(_capture, rest);
+    });
+  } else {
+    return new Error2(undefined);
+  }
+}
+function fold_children(loop$children, loop$index, loop$path, loop$effects, loop$f) {
+  while (true) {
+    let children = loop$children;
+    let index5 = loop$index;
+    let path = loop$path;
+    let effects = loop$effects;
+    let f = loop$f;
+    if (children instanceof Empty) {
+      return effects;
+    } else {
+      let child2 = children.head;
+      let rest = children.tail;
+      let effects$1 = f(child2, prepend(index5, path), effects);
+      loop$children = rest;
+      loop$index = index5 + 1;
+      loop$path = path;
+      loop$effects = effects$1;
+      loop$f = f;
+    }
+  }
+}
+function cleanup(state, path, effects) {
+  if (state instanceof Running2) {
+    let cleanup$1 = state.cleanup;
+    return prepend(from2((_) => {
+      return cleanup$1();
+    }), effects);
+  } else if (state instanceof Animating) {
+    return effects;
+  } else if (state instanceof Listening) {
+    let tick2 = state.tick;
+    let name2 = state.name;
+    let details = object2(prepend(["tick", int3(tick2)], prepend(["name", string4(name2)], prepend(["path", array2(reverse(path), int3)], List$Empty$const))));
+    return prepend(emit2("off-topic:unsubscribe", details), effects);
+  } else {
+    let children = state.group;
+    return fold_children(children, 0, path, effects, cleanup);
+  }
+}
+function subscribe_effect(tick2, path, name2, params, config2) {
+  let details = object2(prepend(["tick", int3(tick2)], prepend(["name", string4(name2)], prepend(["path", array2(reverse(path), int3)], prepend(["params", preprocessed_array(params)], prepend(["include", array2(config2.include, string4)], prepend(["throttle", int3(config2.throttle)], prepend(["delay", int3(config2.delay)], List$Empty$const))))))));
+  return emit2("off-topic:subscribe", details);
+}
+function running(tick2, config2) {
+  return new Running2(tick2, config2, () => {
+    return;
+  }, 0, 0);
+}
+function wrap_dispatch(dispatch2, config2, tick2, path) {
+  let $ = config2.throttle === 0 && config2.delay === 0;
+  if ($) {
+    return (message) => {
+      return dispatch2(new GotAppMessage(message));
+    };
+  } else {
+    return (message) => {
+      let ts = now_ms();
+      return dispatch2(new SubscriptionSentDeferredMessage(tick2, path, message, ts));
+    };
+  }
+}
+function start_children(loop$tick, loop$index, loop$path, loop$right, loop$out, loop$effects) {
+  while (true) {
+    let tick2 = loop$tick;
+    let index5 = loop$index;
+    let path = loop$path;
+    let right = loop$right;
+    let out = loop$out;
+    let effects = loop$effects;
+    if (right instanceof Empty) {
+      return [reverse(out), effects];
+    } else {
+      let new$6 = right.head;
+      let right$1 = right.tail;
+      let $ = start5(tick2, prepend(index5, path), new$6, effects);
+      let child2 = $[0];
+      let effects$1 = $[1];
+      loop$tick = tick2;
+      loop$index = index5 + 1;
+      loop$path = path;
+      loop$right = right$1;
+      loop$out = prepend(child2, out);
+      loop$effects = effects$1;
+    }
+  }
+}
+function diff_rest(tick2, index5, path, left, right, out, effects) {
+  let effects$1 = fold_children(left, index5, path, effects, cleanup);
+  let $ = start_children(tick2, index5, path, right, out, effects$1);
+  let children = $[0];
+  let effects$2 = $[1];
+  return [new Group(children), effects$2];
+}
+function diff_batch(loop$tick, loop$index, loop$path, loop$left, loop$right, loop$out, loop$effects) {
+  while (true) {
+    let tick2 = loop$tick;
+    let index5 = loop$index;
+    let path = loop$path;
+    let left = loop$left;
+    let right = loop$right;
+    let out = loop$out;
+    let effects = loop$effects;
+    if (left instanceof Empty) {
+      return diff_rest(tick2, index5, path, left, right, out, effects);
+    } else if (right instanceof Empty) {
+      return diff_rest(tick2, index5, path, left, right, out, effects);
+    } else {
+      let old = left.head;
+      let left$1 = left.tail;
+      let new$6 = right.head;
+      let right$1 = right.tail;
+      let $ = diff2(tick2, prepend(index5, path), old, new$6, effects);
+      let child2 = $[0];
+      let effects$1 = $[1];
+      loop$tick = tick2;
+      loop$index = index5 + 1;
+      loop$path = path;
+      loop$left = left$1;
+      loop$right = right$1;
+      loop$out = prepend(child2, out);
+      loop$effects = effects$1;
+    }
+  }
+}
+function start5(tick2, path, subscription, effects) {
+  if (subscription instanceof RequestAnimationFrame) {
+    let callback = subscription.callback;
+    let effect$1 = after_paint((dispatch2, _) => {
+      return dispatch2(new AnimationFrameTriggered(tick2, reverse(path)));
+    });
+    return [new Animating(tick2, callback), prepend(effect$1, effects)];
+  } else if (subscription instanceof Simple) {
+    let start$1 = subscription.start;
+    let config$1 = subscription.config;
+    let effect$1 = from2((dispatch2) => {
+      let path$1 = reverse(path);
+      let cleanup$1 = start$1(wrap_dispatch(dispatch2, config$1, tick2, path$1));
+      return dispatch2(new SubscriptionStarted(tick2, path$1, cleanup$1));
+    });
+    return [running(tick2, config$1), prepend(effect$1, effects)];
+  } else if (subscription instanceof Element3) {
+    let start$1 = subscription.start;
+    let config$1 = subscription.config;
+    let effect$1 = before_paint((dispatch2, root2) => {
+      let path$1 = reverse(path);
+      let cleanup$1 = start$1(wrap_dispatch(dispatch2, config$1, tick2, path$1), root2);
+      return dispatch2(new SubscriptionStarted(tick2, path$1, cleanup$1));
+    });
+    return [running(tick2, config$1), prepend(effect$1, effects)];
+  } else if (subscription instanceof Remote) {
+    let name2 = subscription.name;
+    let params = subscription.params;
+    let decoder = subscription.decoder;
+    let config$1 = subscription.config;
+    let effect$1 = subscribe_effect(tick2, path, name2, params, config$1);
+    let state = new Listening(tick2, config$1, name2, params, decoder);
+    return [state, prepend(effect$1, effects)];
+  } else {
+    let subscriptions = subscription.subscriptions;
+    return diff_batch(tick2, 0, path, List$Empty$const, subscriptions, List$Empty$const, effects);
+  }
+}
+function diff2(tick2, path, left, right, effects) {
+  if (left instanceof Running2) {
+    if (right instanceof Simple) {
+      let c1 = left.config;
+      let c2 = right.config;
+      if (isEqual(c1.dependencies, c2.dependencies)) {
+        return [
+          new Running2(left.tick, c2, left.cleanup, left.last_fired, left.delay_tick),
+          effects
+        ];
+      } else {
+        return start5(tick2, path, right, cleanup(left, path, effects));
+      }
+    } else if (right instanceof Element3) {
+      let c1 = left.config;
+      let c2 = right.config;
+      if (isEqual(c1.dependencies, c2.dependencies)) {
+        return [
+          new Running2(left.tick, c2, left.cleanup, left.last_fired, left.delay_tick),
+          effects
+        ];
+      } else {
+        return start5(tick2, path, right, cleanup(left, path, effects));
+      }
+    } else {
+      return start5(tick2, path, right, cleanup(left, path, effects));
+    }
+  } else if (left instanceof Animating) {
+    if (right instanceof RequestAnimationFrame) {
+      return [left, effects];
+    } else {
+      return start5(tick2, path, right, cleanup(left, path, effects));
+    }
+  } else if (left instanceof Listening) {
+    if (right instanceof Remote) {
+      let c1 = left.config;
+      let n1 = left.name;
+      let p1 = left.params;
+      let n2 = right.name;
+      let p2 = right.params;
+      let c2 = right.config;
+      if (n1 === n2 && isEqual(p1, p2) && isEqual(c1.dependencies, c2.dependencies)) {
+        return [left, effects];
+      } else {
+        return start5(tick2, path, right, cleanup(left, path, effects));
+      }
+    } else {
+      return start5(tick2, path, right, cleanup(left, path, effects));
+    }
+  } else if (right instanceof Batch2) {
+    let olds = left.group;
+    let news = right.subscriptions;
+    return diff_batch(tick2, 0, path, olds, news, List$Empty$const, effects);
+  } else {
+    return start5(tick2, path, right, cleanup(left, path, effects));
+  }
+}
+function next_tick(tick2) {
+  let $ = tick2 < 4294967295;
+  if ($) {
+    return tick2 + 1;
+  } else {
+    return 0;
+  }
+}
+function step(tick2, app, mounted, state, connected_clients, subscriptions) {
+  let _block;
+  let $ = mounted && connected_clients > 0;
+  if ($) {
+    _block = subscriptions(app);
+  } else {
+    _block = none4();
+  }
+  let subscriptions$1 = _block;
+  let tick$1 = next_tick(tick2);
+  let $1 = diff2(tick$1, List$Empty$const, state, subscriptions$1, List$Empty$const);
+  let state$1 = $1[0];
+  let effects = $1[1];
+  let model = new Model(tick$1, app, mounted, state$1, connected_clients);
+  return [model, batch(effects)];
+}
+function to_app(model, state, message, subscriptions, update2) {
+  let clients = model.connected_clients;
+  let $ = update2(model.app, message);
+  let app = $[0];
+  let app_effect = $[1];
+  let $1 = step(model.tick, app, model.mounted, state, clients, subscriptions);
+  let model$1 = $1[0];
+  let sync_effect = $1[1];
+  return [model$1, effect(sync_effect, app_effect)];
+}
+function emit_message(model, path, subscriptions, update2, f) {
+  let state = model.state;
+  let $ = try$(get3(state, path), f);
+  if ($ instanceof Ok2) {
+    let msg = $[0];
+    return to_app(model, state, msg, subscriptions, update2);
+  } else {
+    return [model, none2()];
+  }
+}
+function unsplit(prefix, child2, rest) {
+  return fold2(prefix, prepend(child2, rest), prepend2);
+}
+function split3(loop$list, loop$index, loop$prefix) {
+  while (true) {
+    let list4 = loop$list;
+    let index5 = loop$index;
+    let prefix = loop$prefix;
+    if (list4 instanceof Empty) {
+      return new Error2(undefined);
+    } else if (index5 > 0) {
+      let first = list4.head;
+      let rest = list4.tail;
+      loop$list = rest;
+      loop$index = index5 - 1;
+      loop$prefix = prepend(first, prefix);
+    } else {
+      let first$1 = list4.head;
+      let rest$1 = list4.tail;
+      return new Ok2([prefix, first$1, rest$1]);
+    }
+  }
+}
+function started(tick2, path, state, cleanup2) {
+  if (path instanceof Empty) {
+    if (state instanceof Running2 && state.tick === tick2) {
+      return new Ok2(new Running2(state.tick, state.config, cleanup2, state.last_fired, state.delay_tick));
+    } else {
+      return new Error2(undefined);
+    }
+  } else if (state instanceof Group) {
+    let index5 = path.head;
+    let rest = path.tail;
+    let children = state.group;
+    return try$(split3(children, index5, List$Empty$const), (_use0) => {
+      let prefix = _use0[0];
+      let child2 = _use0[1];
+      let suffix = _use0[2];
+      return try$(started(tick2, rest, child2, cleanup2), (child3) => {
+        return new Ok2(new Group(unsplit(prefix, child3, suffix)));
+      });
+    });
+  } else {
+    return new Error2(undefined);
+  }
+}
+function deferred(now, tick2, path, state, message) {
+  if (path instanceof Empty) {
+    if (state instanceof Running2 && state.tick === tick2) {
+      let config$1 = state.config;
+      let last_fired = state.last_fired;
+      let delay_tick = state.delay_tick;
+      let throttle$1 = config$1.throttle;
+      let delay$1 = config$1.delay;
+      let delay_tick$1 = next_tick(delay_tick);
+      let $ = throttle$1 > 0 && now - last_fired >= throttle$1;
+      let $1 = delay$1 > 0;
+      if ($) {
+        let state$1 = new Running2(state.tick, state.config, state.cleanup, now, delay_tick$1);
+        return new Ok2([state$1, new Immediate(message)]);
+      } else if ($1) {
+        let state$1 = new Running2(state.tick, state.config, state.cleanup, state.last_fired, delay_tick$1);
+        return new Ok2([state$1, new Delayed(message, delay$1, delay_tick$1)]);
+      } else {
+        return new Error2(undefined);
+      }
+    } else {
+      return new Error2(undefined);
+    }
+  } else if (state instanceof Group) {
+    let index5 = path.head;
+    let rest = path.tail;
+    let children = state.group;
+    return try$(split3(children, index5, List$Empty$const), (_use0) => {
+      let prefix = _use0[0];
+      let child2 = _use0[1];
+      let suffix = _use0[2];
+      return try$(deferred(now, tick2, rest, child2, message), (_use02) => {
+        let child$1 = _use02[0];
+        let result = _use02[1];
+        return new Ok2([new Group(unsplit(prefix, child$1, suffix)), result]);
+      });
+    });
+  } else {
+    return new Error2(undefined);
+  }
+}
+function step_lifecycle(model, mounted, clients, subscriptions) {
+  return step(model.tick, model.app, mounted, model.state, clients, subscriptions);
+}
+function forward(msg, model, mounted, clients, subscriptions, update2) {
+  if (msg instanceof Some) {
+    let msg$1 = msg[0];
+    let $ = update2(model.app, msg$1);
+    let app = $[0];
+    let app_effect = $[1];
+    let $1 = step(model.tick, app, mounted, model.state, clients, subscriptions);
+    let model$1 = $1[0];
+    let sync_effect = $1[1];
+    return [model$1, effect(sync_effect, app_effect)];
+  } else {
+    return step_lifecycle(model, mounted, clients, subscriptions);
+  }
+}
+function re_emit(state, path, effects) {
+  if (state instanceof Running2) {
+    return effects;
+  } else if (state instanceof Animating) {
+    return effects;
+  } else if (state instanceof Listening) {
+    let tick2 = state.tick;
+    let config$1 = state.config;
+    let name2 = state.name;
+    let params = state.params;
+    return prepend(subscribe_effect(tick2, path, name2, params, config$1), effects);
+  } else {
+    let children = state.group;
+    return fold_children(children, 0, path, effects, re_emit);
+  }
+}
+function update2(model, message, subscriptions, update3) {
+  if (message instanceof ClientRuntimeMounted) {
+    let $ = model.mounted && model.connected_clients > 0;
+    if ($) {
+      return [
+        model,
+        batch(re_emit(model.state, List$Empty$const, List$Empty$const))
+      ];
+    } else {
+      let connected_clients = max(1, model.connected_clients);
+      return step_lifecycle(model, true, connected_clients, subscriptions);
+    }
+  } else if (message instanceof GotAppMessage) {
+    let message$1 = message.message;
+    return to_app(model, model.state, message$1, subscriptions, update3);
+  } else if (message instanceof SubscriptionStarted) {
+    let tick2 = message.tick;
+    let path = message.path;
+    let cleanup$1 = message.cleanup;
+    let $ = started(tick2, path, model.state, cleanup$1);
+    if ($ instanceof Ok2) {
+      let state = $[0];
+      return [
+        new Model(model.tick, model.app, model.mounted, state, model.connected_clients),
+        none2()
+      ];
+    } else {
+      return [model, from2((_) => {
+        return cleanup$1();
+      })];
+    }
+  } else if (message instanceof RemoteSubscriptionSentMessage) {
+    let tick2 = message.tick;
+    let path = message.path;
+    let message$1 = message.message;
+    return emit_message(model, path, subscriptions, update3, (state) => {
+      if (state instanceof Listening && state.tick === tick2) {
+        let decoder = state.decoder;
+        let _pipe = run(message$1, decoder);
+        return replace_error(_pipe, undefined);
+      } else {
+        return new Error2(undefined);
+      }
+    });
+  } else if (message instanceof SubscriptionSentDeferredMessage) {
+    let tick2 = message.tick;
+    let path = message.path;
+    let message$1 = message.message;
+    let ts = message.ts;
+    let $ = deferred(ts, tick2, path, model.state, message$1);
+    if ($ instanceof Ok2) {
+      let $1 = $[0][1];
+      if ($1 instanceof Immediate) {
+        let state = $[0][0];
+        let message$2 = $1.message;
+        return to_app(model, state, message$2, subscriptions, update3);
+      } else {
+        let state = $[0][0];
+        let message$2 = $1.message;
+        let delay$1 = $1.delay;
+        let delay_tick = $1.delay_tick;
+        let delay_message = new DelayTimeoutElapsed(tick2, path, delay_tick, message$2);
+        return [
+          new Model(model.tick, model.app, model.mounted, state, model.connected_clients),
+          after(delay$1, delay_message)
+        ];
+      }
+    } else {
+      return [model, none2()];
+    }
+  } else if (message instanceof DelayTimeoutElapsed) {
+    let tick2 = message.tick;
+    let path = message.path;
+    let delay_tick = message.delay_tick;
+    let message$1 = message.message;
+    return emit_message(model, path, subscriptions, update3, (state) => {
+      if (state instanceof Running2 && state.tick === tick2 && state.delay_tick === delay_tick) {
+        return new Ok2(message$1);
+      } else {
+        return new Error2(undefined);
+      }
+    });
+  } else if (message instanceof AnimationFrameTriggered) {
+    let tick2 = message.tick;
+    let path = message.path;
+    let _block;
+    let $ = get3(model.state, path);
+    if ($ instanceof Ok2) {
+      let $1 = $[0];
+      if ($1 instanceof Animating) {
+        let state_tick = $1.tick;
+        if (state_tick === tick2) {
+          let callback = $1.callback;
+          _block = batch(prepend(from2((dispatch2) => {
+            return dispatch2(new GotAppMessage(callback()));
+          }), prepend(after_paint((dispatch2, _) => {
+            return dispatch2(message);
+          }), List$Empty$const)));
+        } else {
+          _block = none2();
+        }
+      } else {
+        _block = none2();
+      }
+    } else {
+      _block = none2();
+    }
+    let effect$1 = _block;
+    return [model, effect$1];
+  } else if (message instanceof ComponentConnected) {
+    let msg = message.forward;
+    let connected_clients = model.connected_clients + 1;
+    let mounted = model.mounted || is_browser();
+    return forward(msg, model, mounted, connected_clients, subscriptions, update3);
+  } else {
+    let msg = message.forward;
+    let mounted = model.mounted;
+    let connected_clients = max(0, model.connected_clients - 1);
+    return forward(msg, model, mounted, connected_clients, subscriptions, update3);
+  }
+}
+function view(model, view2) {
+  let _block;
+  let $ = is_browser();
+  if ($) {
+    _block = none3();
+  } else {
+    let detail_decoder = field("tick", int2, (tick2) => {
+      return field("path", list2(int2), (path) => {
+        return field("message", dynamic, (message) => {
+          return success(new RemoteSubscriptionSentMessage(tick2, path, message));
+        });
+      });
+    });
+    let _block$1;
+    let _pipe = on2("off-topic:dispatch", at(prepend("detail", List$Empty$const), detail_decoder));
+    _block$1 = include(_pipe, prepend("detail", List$Empty$const));
+    let on_dispatch = _block$1;
+    let on_mount = on2("off-topic:mount", success(Message$ClientRuntimeMounted$const));
+    _block = element2("ot-client-runtime", prepend(on_dispatch, prepend(on_mount, List$Empty$const)), List$Empty$const);
+  }
+  let runtime = _block;
+  let app = memo2(prepend(ref(prepend(model.tick, List$Empty$const)), List$Empty$const), () => {
+    return view2(model.app);
+  });
+  return fragment2(prepend(runtime, prepend(map10(app, (var0) => {
+    return new GotAppMessage(var0);
+  }), List$Empty$const)));
+}
+function init(flags, init2) {
+  let $ = init2(flags);
+  let model = $[0];
+  let app_effect = $[1];
+  let effect$1 = batch(prepend(map8(app_effect, (var0) => {
+    return new GotAppMessage(var0);
+  }), prepend(before_paint((dispatch2, _) => {
+    return dispatch2(Message$ClientRuntimeMounted$const);
+  }), List$Empty$const)));
+  let model$1 = new Model(0, model, false, new Group(List$Empty$const), 0);
+  return [model$1, effect$1];
+}
+function wrap_runtime(app_init, app_update, app_subscriptions, app_view) {
+  let init$1 = (_capture) => {
+    return init(_capture, app_init);
+  };
+  let view$1 = (_capture) => {
+    return view(_capture, app_view);
+  };
+  let update$1 = (model, msg) => {
+    return update2(model, msg, app_subscriptions, app_update);
+  };
+  return [init$1, update$1, view$1];
+}
+function application2(app_init, app_update, app_subscriptions, app_view) {
+  let $ = wrap_runtime(app_init, app_update, app_subscriptions, app_view);
+  let init$1 = $[0];
+  let update$1 = $[1];
+  let view$1 = $[2];
+  return application(init$1, update$1, view$1);
+}
+
+// build/dev/javascript/off_topic/off_topic.mjs
+class Mouse extends CustomType {
+}
+var PointerType$Mouse$const = new Mouse;
+class Pen extends CustomType {
+}
+var PointerType$Pen$const = new Pen;
+class Touch extends CustomType {
+}
+var PointerType$Touch$const = new Touch;
+class Pixel extends CustomType {
+}
+var WheelDeltaMode$Pixel$const = new Pixel;
+class Line extends CustomType {
+}
+var WheelDeltaMode$Line$const = new Line;
+class Page extends CustomType {
+}
+var WheelDeltaMode$Page$const = new Page;
+class PortraitPrimary extends CustomType {
+}
+var ScreenOrientation$PortraitPrimary$const = new PortraitPrimary;
+class PortraitSecondary extends CustomType {
+}
+var ScreenOrientation$PortraitSecondary$const = new PortraitSecondary;
+class LandscapePrimary extends CustomType {
+}
+var ScreenOrientation$LandscapePrimary$const = new LandscapePrimary;
+class LandscapeSecondary extends CustomType {
+}
+var ScreenOrientation$LandscapeSecondary$const = new LandscapeSecondary;
+class Smooth extends CustomType {
+}
+var ScrollBehaviour$Smooth$const = new Smooth;
+class Instant extends CustomType {
+}
+var ScrollBehaviour$Instant$const = new Instant;
+class Auto extends CustomType {
+}
+var ScrollBehaviour$Auto$const = new Auto;
+class Active extends CustomType {
+}
+var PageState$Active$const = new Active;
+class Passive extends CustomType {
+}
+var PageState$Passive$const = new Passive;
+class Hidden extends CustomType {
+}
+var PageState$Hidden$const = new Hidden;
+class Frozen extends CustomType {
+}
+var PageState$Frozen$const = new Frozen;
+class Terminated extends CustomType {
+}
+var PageState$Terminated$const = new Terminated;
+class Start extends CustomType {
+}
+var ScrollAlignment$Start$const = new Start;
+class Center extends CustomType {
+}
+var ScrollAlignment$Center$const = new Center;
+class End extends CustomType {
+}
+var ScrollAlignment$End$const = new End;
+class Nearest extends CustomType {
+}
+var ScrollAlignment$Nearest$const = new Nearest;
+class Host extends CustomType {
+}
+var Target$Host$const = new Host;
+class Root2 extends CustomType {
+}
+var Target$Root$const = new Root2;
+class Window extends CustomType {
+}
+var Target$Window$const = new Window;
+class Document extends CustomType {
+}
+var Target$Document$const = new Document;
+class Dark extends CustomType {
+}
+var ColourScheme$Dark$const = new Dark;
+class Light extends CustomType {
+}
+var ColourScheme$Light$const = new Light;
+class MoreContrast extends CustomType {
+}
+var ContrastPreference$MoreContrast$const = new MoreContrast;
+class LessContrast extends CustomType {
+}
+var ContrastPreference$LessContrast$const = new LessContrast;
+class ForcedContrast extends CustomType {
+}
+var ContrastPreference$ForcedContrast$const = new ForcedContrast;
+class NoContrastPreference extends CustomType {
+}
+var ContrastPreference$NoContrastPreference$const = new NoContrastPreference;
+class ReduceMotion extends CustomType {
+}
+var MotionPreference$ReduceMotion$const = new ReduceMotion;
+class NoMotionPreference extends CustomType {
+}
+var MotionPreference$NoMotionPreference$const = new NoMotionPreference;
+class Xs extends CustomType {
+}
+var TailwindBreakpoint$Xs$const = new Xs;
+class Sm extends CustomType {
+}
+var TailwindBreakpoint$Sm$const = new Sm;
+class Md extends CustomType {
+}
+var TailwindBreakpoint$Md$const = new Md;
+class Lg extends CustomType {
+}
+var TailwindBreakpoint$Lg$const = new Lg;
+class Xl extends CustomType {
+}
+var TailwindBreakpoint$Xl$const = new Xl;
+class Xxl extends CustomType {
+}
+var TailwindBreakpoint$Xxl$const = new Xxl;
+class TextFrame extends CustomType {
+  constructor(data2) {
+    super();
+    this.data = data2;
+  }
+}
+class BinaryFrame extends CustomType {
+  constructor(data2) {
+    super();
+    this.data = data2;
+  }
+}
+var key_include = /* @__PURE__ */ prepend("key", prepend("code", prepend("ctrlKey", prepend("altKey", prepend("metaKey", prepend("shiftKey", List$Empty$const))))));
+var wheel_include = /* @__PURE__ */ prepend("deltaX", prepend("deltaY", prepend("deltaZ", prepend("deltaMode", prepend("ctrlKey", prepend("altKey", prepend("metaKey", prepend("shiftKey", List$Empty$const))))))));
+function application3(init2, update3, subscriptions, view2) {
+  return application2(init2, update3, subscriptions, view2);
+}
+function none5() {
+  return none4();
+}
+function from4(dependencies, callback) {
+  return from3(dependencies, callback);
+}
+function dep(value2) {
+  return identity3(value2);
+}
+function websocket2(url, opened, message, errored) {
+  return from4(prepend(dep(url), List$Empty$const), (dispatch2) => {
+    return websocket(url, () => {
+      return dispatch2(opened);
+    }, (text4) => {
+      return dispatch2(message(new TextFrame(text4)));
+    }, (bytes) => {
+      return dispatch2(message(new BinaryFrame(bytes)));
+    }, (reason) => {
+      return dispatch2(errored(reason));
+    });
+  });
+}
+function websocket_send(url, data2) {
+  return from2((_) => {
+    if (data2 instanceof TextFrame) {
+      let text4 = data2.data;
+      return websocket_send_text(url, text4);
+    } else {
+      let bytes = data2.data;
+      return websocket_send_binary(url, bytes);
+    }
+  });
+}
+// build/dev/javascript/plinth/clipboard_ffi.mjs
+async function writeText(clipText) {
+  try {
+    return Result$Ok(await globalThis.navigator.clipboard.writeText(clipText));
+  } catch (error) {
+    return Result$Error(error.toString());
+  }
+}
+
+// build/dev/javascript/plinth/location_ffi.mjs
+function href2(location) {
+  return location.href;
+}
+
+// build/dev/javascript/plinth/plinth/browser/element.mjs
+class BeforeBegin extends CustomType {
+}
+var Position$BeforeBegin$const = new BeforeBegin;
+class AfterBegin extends CustomType {
+}
+var Position$AfterBegin$const = new AfterBegin;
+class BeforeEnd extends CustomType {
+}
+var Position$BeforeEnd$const = new BeforeEnd;
+class AfterEnd extends CustomType {
+}
+var Position$AfterEnd$const = new AfterEnd;
+
+// build/dev/javascript/plinth/window_ffi.mjs
+function crypto(self) {
+  const crypto2 = self.crypto;
+  if (crypto2 && crypto2 instanceof globalThis.Crypto) {
+    return Result$Ok(crypto2);
+  }
+  return Result$Error();
+}
+function self() {
+  return globalThis;
+}
+function alert(message) {
+  window.alert(message);
+}
+function confirm(message) {
+  return window.confirm(message);
+}
+function prompt(message, defaultValue) {
+  let text4 = window.prompt(message, defaultValue);
+  if (text4 !== null) {
+    return Result$Ok(text4);
+  } else {
+    return Result$Error();
+  }
+}
+function addEventListener4(type, listener) {
+  return window.addEventListener(type, listener);
+}
+function document2(window2) {
+  return window2.document;
+}
+async function requestWakeLock() {
+  try {
+    return Result$Ok(await window.navigator.wakeLock.request("screen"));
+  } catch (error) {
+    return Result$Error(error.toString());
+  }
+}
+function location(window2) {
+  return window2.location;
+}
+function focus3(w) {
+  return w.focus();
+}
+function innerHeight(w) {
+  return w.innerHeight;
+}
+function innerWidth(w) {
+  return w.innerWidth;
+}
+function outerHeight(w) {
+  return w.outerHeight;
+}
+function outerWidth(w) {
+  return w.outerWidth;
+}
+function screenX(w) {
+  return w.screenX;
+}
+function screenY(w) {
+  return w.screenY;
+}
+function screenTop(w) {
+  return w.screenTop;
+}
+function screenLeft(w) {
+  return w.screenLeft;
+}
+function scrollX(w) {
+  return w.scrollX;
+}
+function scrollY(w) {
+  return w.scrollY;
+}
+function opener(window2) {
+  const opener2 = window2.opener;
+  if (opener2) {
+    return Result$Ok(opener2);
+  } else {
+    return Result$Error();
+  }
+}
+function postMessage(window2, message, targetOrigin) {
+  window2.postMessage(message, targetOrigin);
+}
+function onMessage(worker2, callback) {
+  worker2.addEventListener("message", function(message) {
+    callback(message);
+  });
+}
+function open(url, target3, features) {
+  try {
+    return Result$Ok(window.open(url, target3, features));
+  } catch (error) {
+    return Result$Error(error.toString());
+  }
+}
+function close(w) {
+  w.close();
+}
+function closed(w) {
+  return w.closed;
+}
+function queueMicrotask2(callback) {
+  return window.queueMicrotask(callback);
+}
+function requestAnimationFrame(callback) {
+  return window.requestAnimationFrame(callback);
+}
+function cancelAnimationFrame(callback) {
+  return window.cancelAnimationFrame(callback);
+}
+function eval_(string) {
+  try {
+    return Result$Ok(eval(string));
+  } catch (error) {
+    return Result$Error(error.toString());
+  }
+}
+async function import_(string6) {
+  try {
+    return Result$Ok(await import(string6));
+  } catch (error) {
+    return Result$Error(error.toString());
+  }
+}
+
+// build/dev/javascript/gleam_http/gleam/http/request.mjs
+class Request extends CustomType {
+  constructor(method2, headers, body2, scheme, host, port, path, query) {
+    super();
+    this.method = method2;
+    this.headers = headers;
+    this.body = body2;
+    this.scheme = scheme;
+    this.host = host;
+    this.port = port;
+    this.path = path;
+    this.query = query;
+  }
+}
+function to_uri(request) {
+  return new Uri(new Some(scheme_to_string(request.scheme)), Option$None$const, new Some(request.host), request.port, request.path, request.query, Option$None$const);
+}
+function from_uri(uri) {
+  return try$((() => {
+    let _pipe = uri.scheme;
+    let _pipe$1 = unwrap(_pipe, "");
+    return scheme_from_string(_pipe$1);
+  })(), (scheme) => {
+    return try$((() => {
+      let _pipe = uri.host;
+      return to_result(_pipe, undefined);
+    })(), (host) => {
+      let req = new Request(Method$Get$const, List$Empty$const, "", scheme, host, uri.port, uri.path, uri.query);
+      return new Ok2(req);
+    });
+  });
+}
+function set_header2(request, key2, value3) {
+  let headers = key_set(request.headers, lowercase(key2), value3);
+  return new Request(request.method, headers, request.body, request.scheme, request.host, request.port, request.path, request.query);
+}
+function set_body2(req, body2) {
+  return new Request(req.method, req.headers, body2, req.scheme, req.host, req.port, req.path, req.query);
+}
+function set_method(req, method2) {
+  return new Request(method2, req.headers, req.body, req.scheme, req.host, req.port, req.path, req.query);
+}
+// build/dev/javascript/gleam_fetch/gleam_fetch_ffi.mjs
+async function raw_send(request) {
+  try {
+    return Result$Ok(await fetch(request));
+  } catch (error) {
+    return Result$Error(FetchError$NetworkError(error.toString()));
+  }
+}
+function from_fetch_response(response) {
+  let headers = [...response.headers].reverse();
+  return Response$Response(response.status, arrayToList2(headers), response);
+}
+function request_common(request) {
+  let url = to_string3(to_uri(request));
+  let method2 = method_to_string(request.method).toUpperCase();
+  let options = {
+    headers: make_headers(request.headers),
+    method: method2
+  };
+  return [url, options];
+}
+function to_fetch_request(request) {
+  let [url, options] = request_common(request);
+  if (options.method !== "GET" && options.method !== "HEAD")
+    options.body = request.body;
+  return new globalThis.Request(url, options);
+}
+function make_headers(headersList) {
+  let headers = new globalThis.Headers;
+  for (let [k, v] of headersList)
+    headers.append(k.toLowerCase(), v);
+  return headers;
+}
+async function read_text_body(response) {
+  let body2;
+  try {
+    body2 = await response.body.text();
+  } catch (error) {
+    return Result$Error(FetchError$UnableToReadBody());
+  }
+  return Result$Ok(map6(response, () => body2));
+}
+function arrayToList2(array3) {
+  let list4 = List$Empty();
+  for (const element5 of array3) {
+    list4 = List$NonEmpty(element5, list4);
+  }
+  return list4;
+}
+
+// build/dev/javascript/gleam_fetch/gleam/fetch.mjs
+class NetworkError extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+var FetchError$NetworkError = ($0) => new NetworkError($0);
+class UnableToReadBody extends CustomType {
+}
+var FetchError$UnableToReadBody$const = new UnableToReadBody;
+var FetchError$UnableToReadBody = () => FetchError$UnableToReadBody$const;
+class InvalidJsonBody extends CustomType {
+}
+var FetchError$InvalidJsonBody$const = new InvalidJsonBody;
+function send2(request) {
+  let _pipe = request;
+  let _pipe$1 = to_fetch_request(_pipe);
+  let _pipe$2 = raw_send(_pipe$1);
+  return try_await(_pipe$2, (resp) => {
+    return resolve(new Ok2(from_fetch_response(resp)));
+  });
+}
+// build/dev/javascript/rsvp/rsvp.ffi.mjs
+var from_relative_url = (url_string) => {
+  if (!globalThis.location)
+    return new Error2(undefined);
+  const url = new URL(url_string, globalThis.location.href);
+  const uri = uri_from_url(url);
+  return new Ok2(uri);
+};
+var uri_from_url = (url) => {
+  const optional2 = (value3) => value3 ? new Some(value3) : new None;
+  return new Uri(optional2(url.protocol?.slice(0, -1)), new None, optional2(url.hostname), optional2(url.port && Number(url.port)), url.pathname, optional2(url.search?.slice(1)), optional2(url.hash?.slice(1)));
+};
+
+// build/dev/javascript/rsvp/rsvp.mjs
+class BadBody extends CustomType {
+}
+var Error$BadBody$const = new BadBody;
+class BadUrl extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class HttpError extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class JsonError extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class NetworkError2 extends CustomType {
+}
+var Error$NetworkError$const = new NetworkError2;
+class UnhandledResponse extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class Handler2 extends CustomType {
+  constructor(run2) {
+    super();
+    this.run = run2;
+  }
+}
+function decode_json_body(response, decoder) {
+  let _pipe = response.body;
+  let _pipe$1 = parse2(_pipe, decoder);
+  return map_error(_pipe$1, (var0) => {
+    return new JsonError(var0);
+  });
+}
+function expect_ok_response(handler) {
+  return new Handler2((result) => {
+    return handler(try$(result, (response) => {
+      let $ = response.status;
+      let code2 = $;
+      if (code2 >= 200 && code2 < 300) {
+        return new Ok2(response);
+      } else {
+        let code$1 = $;
+        if (code$1 >= 400 && code$1 < 600) {
+          return new Error2(new HttpError(response));
+        } else {
+          return new Error2(new UnhandledResponse(response));
+        }
+      }
+    }));
+  });
+}
+function expect_json_response(handler) {
+  return expect_ok_response((result) => {
+    return handler(try$(result, (response) => {
+      let $ = get_header(response, "content-type");
+      if ($ instanceof Ok2) {
+        let $1 = $[0];
+        if ($1 === "application/json") {
+          return new Ok2(response);
+        } else if ($1.startsWith("application/json;")) {
+          return new Ok2(response);
+        } else {
+          return new Error2(new UnhandledResponse(response));
+        }
+      } else {
+        return new Error2(new UnhandledResponse(response));
+      }
+    }));
+  });
+}
+function expect_json(decoder, handler) {
+  return expect_json_response((result) => {
+    let _pipe = result;
+    let _pipe$1 = try$(_pipe, (_capture) => {
+      return decode_json_body(_capture, decoder);
+    });
+    return handler(_pipe$1);
+  });
+}
+function reject(err, handler) {
+  return from2((dispatch2) => {
+    let _pipe = new Error2(err);
+    let _pipe$1 = handler.run(_pipe);
+    return dispatch2(_pipe$1);
+  });
+}
+function do_send(request, handler) {
+  return from2((dispatch2) => {
+    let _pipe = send2(request);
+    let _pipe$1 = try_await(_pipe, read_text_body);
+    let _pipe$2 = map_promise(_pipe$1, (_capture) => {
+      return map_error(_capture, (error) => {
+        if (error instanceof NetworkError) {
+          return Error$NetworkError$const;
+        } else if (error instanceof UnableToReadBody) {
+          return Error$BadBody$const;
+        } else {
+          return Error$BadBody$const;
+        }
+      });
+    });
+    let _pipe$3 = rescue(_pipe$2, (_) => {
+      return new Error2(Error$NetworkError$const);
+    });
+    let _pipe$4 = map_promise(_pipe$3, handler.run);
+    tap(_pipe$4, dispatch2);
+    return;
+  });
+}
+function send3(request, handler) {
+  return do_send(request, handler);
+}
+function to_uri2(uri_string) {
+  let _block;
+  if (uri_string.startsWith("./")) {
+    _block = from_relative_url(uri_string);
+  } else if (uri_string.charCodeAt(0) === 47) {
+    _block = from_relative_url(uri_string);
+  } else {
+    _block = parse3(uri_string);
+  }
+  let _pipe = _block;
+  return replace_error(_pipe, new BadUrl(uri_string));
+}
+function get4(url, handler) {
+  let $ = to_uri2(url);
+  if ($ instanceof Ok2) {
+    let uri = $[0];
+    let $1 = from_uri(uri);
+    if ($1 instanceof Ok2) {
+      let request = $1[0];
+      return send3(request, handler);
+    } else {
+      return reject(new BadUrl(url), handler);
+    }
+  } else {
+    let err = $[0];
+    return reject(err, handler);
+  }
+}
+function post(url, body2, handler) {
+  let $ = to_uri2(url);
+  if ($ instanceof Ok2) {
+    let uri = $[0];
+    let $1 = from_uri(uri);
+    if ($1 instanceof Ok2) {
+      let request = $1[0];
+      let _pipe = request;
+      let _pipe$1 = set_method(_pipe, Method$Post$const);
+      let _pipe$2 = set_header2(_pipe$1, "content-type", "application/json");
+      let _pipe$3 = set_body2(_pipe$2, to_string2(body2));
+      return send3(_pipe$3, handler);
+    } else {
+      return reject(new BadUrl(url), handler);
+    }
+  } else {
+    let err = $[0];
+    return reject(err, handler);
+  }
+}
+function patch(url, body2, handler) {
+  let $ = to_uri2(url);
+  if ($ instanceof Ok2) {
+    let uri = $[0];
+    let $1 = from_uri(uri);
+    if ($1 instanceof Ok2) {
+      let request = $1[0];
+      let _pipe = request;
+      let _pipe$1 = set_method(_pipe, Method$Patch$const);
+      let _pipe$2 = set_header2(_pipe$1, "content-type", "application/json");
+      let _pipe$3 = set_body2(_pipe$2, to_string2(body2));
+      return send3(_pipe$3, handler);
+    } else {
+      return reject(new BadUrl(url), handler);
+    }
+  } else {
+    let err = $[0];
+    return reject(err, handler);
+  }
+}
+function delete$2(url, body2, handler) {
+  let $ = to_uri2(url);
+  if ($ instanceof Ok2) {
+    let uri = $[0];
+    let $1 = from_uri(uri);
+    if ($1 instanceof Ok2) {
+      let request = $1[0];
+      let _pipe = request;
+      let _pipe$1 = set_method(_pipe, Method$Delete$const);
+      let _pipe$2 = set_header2(_pipe$1, "content-type", "application/json");
+      let _pipe$3 = set_body2(_pipe$2, to_string2(body2));
+      return send3(_pipe$3, handler);
+    } else {
+      return reject(new BadUrl(url), handler);
+    }
+  } else {
+    let err = $[0];
+    return reject(err, handler);
+  }
+}
 // build/dev/javascript/shared/shared.mjs
 class Pagination extends CustomType {
   constructor(page, limit, total, total_pages) {
@@ -7406,12 +8820,12 @@ class AuthUser extends CustomType {
   }
 }
 class LinkPreview extends CustomType {
-  constructor(url, domain, site_name, title, description, image_url, favicon_url) {
+  constructor(url, domain, site_name, title4, description, image_url, favicon_url) {
     super();
     this.url = url;
     this.domain = domain;
     this.site_name = site_name;
-    this.title = title;
+    this.title = title4;
     this.description = description;
     this.image_url = image_url;
     this.favicon_url = favicon_url;
@@ -7437,23 +8851,23 @@ class UserSearchResult extends CustomType {
   }
 }
 class UserPost extends CustomType {
-  constructor(id2, created_at, title, body, link, image_url, preview) {
+  constructor(id2, created_at, title4, body2, link, image_url, preview) {
     super();
     this.id = id2;
     this.created_at = created_at;
-    this.title = title;
-    this.body = body;
+    this.title = title4;
+    this.body = body2;
     this.link = link;
     this.image_url = image_url;
     this.preview = preview;
   }
 }
 class FollowedUserPost extends CustomType {
-  constructor(post_id, title, body, link, image_url, created_at, username, author_id, preview) {
+  constructor(post_id, title4, body2, link, image_url, created_at, username, author_id, preview) {
     super();
     this.post_id = post_id;
-    this.title = title;
-    this.body = body;
+    this.title = title4;
+    this.body = body2;
     this.link = link;
     this.image_url = image_url;
     this.created_at = created_at;
@@ -7469,6 +8883,28 @@ class PaginatedPosts extends CustomType {
     this.pagination = pagination;
   }
 }
+class BookmarkedPost extends CustomType {
+  constructor(post_id, title4, body2, link, image_url, created_at, bookmarked_at, username, author_id, preview) {
+    super();
+    this.post_id = post_id;
+    this.title = title4;
+    this.body = body2;
+    this.link = link;
+    this.image_url = image_url;
+    this.created_at = created_at;
+    this.bookmarked_at = bookmarked_at;
+    this.username = username;
+    this.author_id = author_id;
+    this.preview = preview;
+  }
+}
+class PaginatedBookmarks extends CustomType {
+  constructor(bookmarks, pagination) {
+    super();
+    this.bookmarks = bookmarks;
+    this.pagination = pagination;
+  }
+}
 class Report extends CustomType {
   constructor(id2, reporter, reportee, reason, status, created_at) {
     super();
@@ -7480,6 +8916,84 @@ class Report extends CustomType {
     this.created_at = created_at;
   }
 }
+class PostContext extends CustomType {
+  constructor(id2, title4, body2, link, image_url, author_id, author_username, created_at) {
+    super();
+    this.id = id2;
+    this.title = title4;
+    this.body = body2;
+    this.link = link;
+    this.image_url = image_url;
+    this.author_id = author_id;
+    this.author_username = author_username;
+    this.created_at = created_at;
+  }
+}
+class DirectMessage extends CustomType {
+  constructor(id2, conversation_id, sender_id, sender_username, body2, post_context, read_at, created_at) {
+    super();
+    this.id = id2;
+    this.conversation_id = conversation_id;
+    this.sender_id = sender_id;
+    this.sender_username = sender_username;
+    this.body = body2;
+    this.post_context = post_context;
+    this.read_at = read_at;
+    this.created_at = created_at;
+  }
+}
+class ConversationSummary extends CustomType {
+  constructor(id2, other_user_id, other_username, last_message, unread_count, updated_at) {
+    super();
+    this.id = id2;
+    this.other_user_id = other_user_id;
+    this.other_username = other_username;
+    this.last_message = last_message;
+    this.unread_count = unread_count;
+    this.updated_at = updated_at;
+  }
+}
+class SendMessage extends CustomType {
+  constructor(recipient_id, body2, post_id) {
+    super();
+    this.recipient_id = recipient_id;
+    this.body = body2;
+    this.post_id = post_id;
+  }
+}
+class MarkConversationRead extends CustomType {
+  constructor(conversation_id) {
+    super();
+    this.conversation_id = conversation_id;
+  }
+}
+class WsPing extends CustomType {
+}
+var WsClientEvent$WsPing$const = new WsPing;
+class NewMessage extends CustomType {
+  constructor(message2, conversation) {
+    super();
+    this.message = message2;
+    this.conversation = conversation;
+  }
+}
+class ConversationRead extends CustomType {
+  constructor(conversation_id, reader_id, read_at) {
+    super();
+    this.conversation_id = conversation_id;
+    this.reader_id = reader_id;
+    this.read_at = read_at;
+  }
+}
+class WsError extends CustomType {
+  constructor(message2) {
+    super();
+    this.message = message2;
+  }
+}
+class WsPong extends CustomType {
+}
+var WsServerEvent$WsPong$const = new WsPong;
 var default_page_size = 20;
 var username_min_length = 3;
 var username_max_length = 255;
@@ -7488,6 +9002,7 @@ var password_max_length = 72;
 var email_max_length = 255;
 var post_title_max_length = 200;
 var post_body_max_length = 5000;
+var dm_body_max_length = 2000;
 var post_image_max_bytes = 31457280;
 var admin_level = 2;
 var report_reason = /* @__PURE__ */ prepend("Spam", prepend("Child Safety", List$Empty$const));
@@ -7567,11 +9082,11 @@ function link_preview_decoder() {
   return field("url", string3, (url) => {
     return field("domain", string3, (domain) => {
       return field("site_name", optional(string3), (site_name) => {
-        return field("title", optional(string3), (title) => {
+        return field("title", optional(string3), (title4) => {
           return field("description", optional(string3), (description) => {
             return field("image_url", optional(string3), (image_url) => {
               return field("favicon_url", optional(string3), (favicon_url) => {
-                return success(new LinkPreview(url, domain, site_name, title, description, image_url, favicon_url));
+                return success(new LinkPreview(url, domain, site_name, title4, description, image_url, favicon_url));
               });
             });
           });
@@ -7597,12 +9112,12 @@ function user_search_results_decoder() {
 function user_post_decoder() {
   return field("id", int2, (id2) => {
     return field("created_at", int2, (created_at) => {
-      return field("title", optional(string3), (title) => {
-        return field("body", string3, (body) => {
+      return field("title", optional(string3), (title4) => {
+        return field("body", string3, (body2) => {
           return field("link", optional(string3), (link) => {
             return field("image_url", optional(string3), (image_url) => {
               return field("preview", optional(link_preview_decoder()), (preview) => {
-                return success(new UserPost(id2, created_at, title, body, link, image_url, preview));
+                return success(new UserPost(id2, created_at, title4, body2, link, image_url, preview));
               });
             });
           });
@@ -7628,15 +9143,15 @@ function user_profile_decoder() {
 }
 function followed_user_post_decoder() {
   return field("post_id", int2, (post_id) => {
-    return field("title", optional(string3), (title) => {
-      return field("body", string3, (body) => {
+    return field("title", optional(string3), (title4) => {
+      return field("body", string3, (body2) => {
         return field("link", optional(string3), (link) => {
           return field("image_url", optional(string3), (image_url) => {
             return field("created_at", int2, (created_at) => {
               return field("username", string3, (username) => {
                 return field("author_id", int2, (author_id) => {
                   return field("preview", optional(link_preview_decoder()), (preview) => {
-                    return success(new FollowedUserPost(post_id, title, body, link, image_url, created_at, username, author_id, preview));
+                    return success(new FollowedUserPost(post_id, title4, body2, link, image_url, created_at, username, author_id, preview));
                   });
                 });
               });
@@ -7652,6 +9167,41 @@ function paginated_posts_decoder() {
     return field("pagination", pagination_decoder(), (pagination) => {
       return success(new PaginatedPosts(posts, pagination));
     });
+  });
+}
+function bookmarked_post_decoder() {
+  return field("post_id", int2, (post_id) => {
+    return field("title", optional(string3), (title4) => {
+      return field("body", string3, (body2) => {
+        return field("link", optional(string3), (link) => {
+          return field("image_url", optional(string3), (image_url) => {
+            return field("created_at", int2, (created_at) => {
+              return field("bookmarked_at", int2, (bookmarked_at) => {
+                return field("username", string3, (username) => {
+                  return field("author_id", int2, (author_id) => {
+                    return field("preview", optional(link_preview_decoder()), (preview) => {
+                      return success(new BookmarkedPost(post_id, title4, body2, link, image_url, created_at, bookmarked_at, username, author_id, preview));
+                    });
+                  });
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+}
+function paginated_bookmarks_decoder() {
+  return field("bookmarks", list2(bookmarked_post_decoder()), (bookmarks) => {
+    return field("pagination", pagination_decoder(), (pagination) => {
+      return success(new PaginatedBookmarks(bookmarks, pagination));
+    });
+  });
+}
+function bookmarked_post_ids_decoder() {
+  return field("post_ids", list2(int2), (post_ids) => {
+    return success(post_ids);
   });
 }
 function decode_error_response() {
@@ -7674,11 +9224,114 @@ function report_decoder() {
     });
   });
 }
+function post_context_decoder() {
+  return field("id", int2, (id2) => {
+    return field("title", optional(string3), (title4) => {
+      return field("body", string3, (body2) => {
+        return field("link", optional(string3), (link) => {
+          return field("image_url", optional(string3), (image_url) => {
+            return field("author_id", int2, (author_id) => {
+              return field("author_username", string3, (author_username) => {
+                return field("created_at", int2, (created_at) => {
+                  return success(new PostContext(id2, title4, body2, link, image_url, author_id, author_username, created_at));
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+}
+function direct_message_decoder() {
+  return field("id", int2, (id2) => {
+    return field("conversation_id", int2, (conversation_id) => {
+      return field("sender_id", int2, (sender_id) => {
+        return field("sender_username", string3, (sender_username) => {
+          return field("body", string3, (body2) => {
+            return field("post_context", optional(post_context_decoder()), (post_context) => {
+              return field("read_at", optional(int2), (read_at) => {
+                return field("created_at", int2, (created_at) => {
+                  return success(new DirectMessage(id2, conversation_id, sender_id, sender_username, body2, post_context, read_at, created_at));
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+}
+function direct_messages_decoder() {
+  return field("messages", list2(direct_message_decoder()), (messages) => {
+    return success(messages);
+  });
+}
+function conversation_summary_decoder() {
+  return field("id", int2, (id2) => {
+    return field("other_user_id", int2, (other_user_id) => {
+      return field("other_username", string3, (other_username) => {
+        return field("last_message", optional(direct_message_decoder()), (last_message) => {
+          return field("unread_count", int2, (unread_count) => {
+            return field("updated_at", int2, (updated_at) => {
+              return success(new ConversationSummary(id2, other_user_id, other_username, last_message, unread_count, updated_at));
+            });
+          });
+        });
+      });
+    });
+  });
+}
+function conversations_decoder() {
+  return field("conversations", list2(conversation_summary_decoder()), (conversations) => {
+    return success(conversations);
+  });
+}
+function ws_client_event_to_json(event4) {
+  if (event4 instanceof SendMessage) {
+    let recipient_id = event4.recipient_id;
+    let body2 = event4.body;
+    let post_id = event4.post_id;
+    return object2(prepend(["type", string4("send_message")], prepend(["recipient_id", int3(recipient_id)], prepend(["body", string4(body2)], prepend(["post_id", nullable(post_id, int3)], List$Empty$const)))));
+  } else if (event4 instanceof MarkConversationRead) {
+    let conversation_id = event4.conversation_id;
+    return object2(prepend(["type", string4("mark_read")], prepend(["conversation_id", int3(conversation_id)], List$Empty$const)));
+  } else {
+    return object2(prepend(["type", string4("ping")], List$Empty$const));
+  }
+}
+function ws_server_event_decoder() {
+  return field("type", string3, (event_type) => {
+    if (event_type === "new_message") {
+      return field("message", direct_message_decoder(), (message2) => {
+        return field("conversation", conversation_summary_decoder(), (conversation) => {
+          return success(new NewMessage(message2, conversation));
+        });
+      });
+    } else if (event_type === "conversation_read") {
+      return field("conversation_id", int2, (conversation_id) => {
+        return field("reader_id", int2, (reader_id) => {
+          return field("read_at", int2, (read_at) => {
+            return success(new ConversationRead(conversation_id, reader_id, read_at));
+          });
+        });
+      });
+    } else if (event_type === "error") {
+      return field("message", string3, (message2) => {
+        return success(new WsError(message2));
+      });
+    } else if (event_type === "pong") {
+      return success(WsServerEvent$WsPong$const);
+    } else {
+      return failure(WsServerEvent$WsPong$const, "WsServerEvent");
+    }
+  });
+}
 function format_day(ts) {
   let $ = to_calendar(ts, utc_offset);
   let date = $[0];
-  let value2 = date.year;
-  return month_to_string(date.month) + " " + to_string(date.day) + ", " + to_string(value2);
+  let value3 = date.year;
+  return month_to_string(date.month) + " " + to_string(date.day) + ", " + to_string(value3);
 }
 function drop_trailing_punct(loop$reversed) {
   while (true) {
@@ -7794,8 +9447,8 @@ function extract_first_url(text4) {
   return from_result(_pipe$6);
 }
 // build/dev/javascript/client/client.ffi.mjs
-function extract_selected_file(event3) {
-  const file = event3?.target?.files?.[0];
+function extract_selected_file(event4) {
+  const file = event4?.target?.files?.[0];
   if (!file) {
     return new Error2(undefined);
   }
@@ -7813,12 +9466,12 @@ function clear_file_input(id2) {
     el.value = "";
   }
 }
-async function post_form_data(title, body, file) {
+async function post_form_data(title4, body2, file) {
   const formData = new FormData;
-  if (title) {
-    formData.append("title", title);
+  if (title4) {
+    formData.append("title", title4);
   }
-  formData.append("body", body);
+  formData.append("body", body2);
   if (file) {
     formData.append("image", file);
   }
@@ -7833,9 +9486,9 @@ async function post_form_data(title, body, file) {
     }
     let message2 = "failed creating post";
     try {
-      const data2 = await res.json();
-      if (data2 && typeof data2.error === "string") {
-        message2 = data2.error;
+      const data3 = await res.json();
+      if (data3 && typeof data3.error === "string") {
+        message2 = data3.error;
       }
     } catch (_) {}
     return new Error2(message2);
@@ -7843,11 +9496,11 @@ async function post_form_data(title, body, file) {
     return new Error2("network error");
   }
 }
-function submit_post_with_image(title, body, file) {
-  return post_form_data(title, body, file);
+function submit_post_with_image(title4, body2, file) {
+  return post_form_data(title4, body2, file);
 }
-function submit_post_without_image(title, body) {
-  return post_form_data(title, body, null);
+function submit_post_without_image(title4, body2) {
+  return post_form_data(title4, body2, null);
 }
 function update_page_query(page) {
   try {
@@ -7865,7 +9518,7 @@ function scroll_to_top() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (_) {}
 }
-function delay(ms, callback) {
+function delay2(ms, callback) {
   setTimeout(callback, ms);
 }
 // build/dev/javascript/formal/formal/form.mjs
@@ -8037,10 +9690,10 @@ function field_value(form2, name2) {
 }
 function run2(form2) {
   let $ = form2.run(form2.values, List$Empty$const);
-  let value2 = $[0];
+  let value3 = $[0];
   let errors = $[1];
   if (errors instanceof Empty) {
-    return new Ok2(value2);
+    return new Ok2(value3);
   } else {
     return new Error2(new Form(form2.translator, form2.values, errors, form2.run));
   }
@@ -8049,7 +9702,7 @@ function field2(name2, parser, continuation) {
   return new Schema((values3, errors) => {
     let input2 = key_filter(values3, name2);
     let $ = parser.run(input2, CheckingStatus$Check$const);
-    let value2 = $[0];
+    let value3 = $[0];
     let new_errors = $[2];
     let _block;
     if (new_errors instanceof Empty) {
@@ -8058,12 +9711,12 @@ function field2(name2, parser, continuation) {
       _block = prepend([name2, new_errors], errors);
     }
     let errors$1 = _block;
-    return continuation(value2).run(values3, errors$1);
+    return continuation(value3).run(values3, errors$1);
   });
 }
-function success2(value2) {
+function success2(value3) {
   return new Schema((_, errors) => {
-    return [value2, errors];
+    return [value3, errors];
   });
 }
 function add_values(form2, values3) {
@@ -8112,12 +9765,12 @@ function email_parser(inputs, status) {
 function add_check(parser, checker) {
   return new Parser((inputs, status) => {
     let $ = parser.run(inputs, status);
-    let value2 = $[0];
+    let value3 = $[0];
     let status$1 = $[1];
     let errors = $[2];
     let _block;
     if (status$1 instanceof Check) {
-      let $1 = checker(value2);
+      let $1 = checker(value3);
       if ($1 instanceof Ok2) {
         _block = errors;
       } else {
@@ -8128,33 +9781,33 @@ function add_check(parser, checker) {
       _block = errors;
     }
     let errors$1 = _block;
-    return [value2, status$1, errors$1];
+    return [value3, status$1, errors$1];
   });
 }
 function check_not_empty(parser) {
-  return add_check(parser, (x) => {
-    if (x === "") {
+  return add_check(parser, (x2) => {
+    if (x2 === "") {
       return new Error2(FieldError$MustBePresent$const);
     } else {
-      return new Ok2(x);
+      return new Ok2(x2);
     }
   });
 }
 function check_string_length_more_than(parser, limit) {
-  return add_check(parser, (x) => {
-    let $ = string_length(x) > limit;
+  return add_check(parser, (x2) => {
+    let $ = string_length(x2) > limit;
     if ($) {
-      return new Ok2(x);
+      return new Ok2(x2);
     } else {
       return new Error2(new MustBeStringLengthMoreThan(limit));
     }
   });
 }
 function check_string_length_less_than(parser, limit) {
-  return add_check(parser, (x) => {
-    let $ = string_length(x) < limit;
+  return add_check(parser, (x2) => {
+    let $ = string_length(x2) < limit;
     if ($) {
-      return new Ok2(x);
+      return new Ok2(x2);
     } else {
       return new Error2(new MustBeStringLengthLessThan(limit));
     }
@@ -8166,58 +9819,6 @@ function field_error_messages(form2, name2) {
   return flat_map(_pipe$1, (_capture) => {
     return map2(_capture, form2.translator);
   });
-}
-
-// build/dev/javascript/lustre/lustre/event.mjs
-function on(name2, handler) {
-  return event(name2, map3(handler, (message2) => {
-    return new Handler(false, false, message2);
-  }), empty_list, never, never, 0, 0);
-}
-function prevent_default(event4) {
-  if (event4 instanceof Event2) {
-    return new Event2(event4.kind, event4.name, event4.handler, event4.include, always, event4.stop_propagation, event4.debounce, event4.throttle);
-  } else {
-    return event4;
-  }
-}
-function on_click(message2) {
-  return on("click", success(message2));
-}
-function on_input(message2) {
-  return on("input", subfield(prepend("target", prepend("value", List$Empty$const)), string3, (value2) => {
-    return success(message2(value2));
-  }));
-}
-function formdata_decoder() {
-  let string_value_decoder = field(0, string3, (key) => {
-    return field(1, one_of(map3(string3, (var0) => {
-      return new Ok2(var0);
-    }), prepend(success(error_nil), List$Empty$const)), (value2) => {
-      let _pipe2 = value2;
-      let _pipe$12 = map4(_pipe2, (_capture) => {
-        return new$5(key, _capture);
-      });
-      return success(_pipe$12);
-    });
-  });
-  let _pipe = string_value_decoder;
-  let _pipe$1 = list2(_pipe);
-  return map3(_pipe$1, values2);
-}
-function on_submit(message2) {
-  let _pipe = on("submit", subfield(prepend("detail", prepend("formData", List$Empty$const)), formdata_decoder(), (formdata) => {
-    let _pipe2 = formdata;
-    let _pipe$1 = message2(_pipe2);
-    return success(_pipe$1);
-  }));
-  return prevent_default(_pipe);
-}
-function on_focus(message2) {
-  return on("focus", success(message2));
-}
-function on_blur(message2) {
-  return on("blur", success(message2));
 }
 
 // build/dev/javascript/lustre/lustre/element/svg.mjs
@@ -8275,157 +9876,29 @@ function trash_2(attrs) {
 function loader_circle(attrs) {
   return svg2(append2(prepend(class$("lucide lucide-loader-circle-icon lucide-loader-circle"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "20"), prepend(attribute2("width", "20"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), attrs), prepend(path(prepend(attribute2("d", "M21 12a9 9 0 1 1-6.219-8.56"), List$Empty$const)), List$Empty$const));
 }
-function search(attrs) {
+function search2(attrs) {
   return svg2(append2(prepend(class$("lucide lucide-search-icon lucide-search"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "18"), prepend(attribute2("width", "18"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), attrs), prepend(path(prepend(attribute2("d", "m21 21-4.34-4.34"), List$Empty$const)), prepend(circle(prepend(attribute2("cx", "11"), prepend(attribute2("cy", "11"), prepend(attribute2("r", "8"), List$Empty$const)))), List$Empty$const)));
 }
-function x(attrs) {
+function x2(attrs) {
   return svg2(append2(prepend(class$("lucide lucide-x-icon lucide-x"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "16"), prepend(attribute2("width", "16"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), attrs), prepend(path(prepend(attribute2("d", "M18 6 6 18"), List$Empty$const)), prepend(path(prepend(attribute2("d", "m6 6 12 12"), List$Empty$const)), List$Empty$const)));
 }
-
-// build/dev/javascript/plinth/location_ffi.mjs
-function href2(location) {
-  return location.href;
+function message_circle(attrs) {
+  return svg2(append2(prepend(class$("lucide lucide-message-circle-icon lucide-message-circle"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "20"), prepend(attribute2("width", "20"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), attrs), prepend(path(prepend(attribute2("d", "M7.9 20A9 9 0 1 0 4 16.1L2 22Z"), List$Empty$const)), List$Empty$const));
 }
-
-// build/dev/javascript/plinth/plinth/browser/element.mjs
-class BeforeBegin extends CustomType {
+function send4(attrs) {
+  return svg2(append2(prepend(class$("lucide lucide-send-icon lucide-send"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "18"), prepend(attribute2("width", "18"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), attrs), prepend(path(prepend(attribute2("d", "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"), List$Empty$const)), prepend(path(prepend(attribute2("d", "m21.854 2.147-10.94 10.939"), List$Empty$const)), List$Empty$const)));
 }
-var Position$BeforeBegin$const = new BeforeBegin;
-class AfterBegin extends CustomType {
+function mail() {
+  return svg2(prepend(class$("lucide lucide-mail-icon lucide-mail"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "24"), prepend(attribute2("width", "24"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), prepend(rect(prepend(attribute2("width", "20"), prepend(attribute2("height", "16"), prepend(attribute2("x", "2"), prepend(attribute2("y", "4"), prepend(attribute2("rx", "2"), List$Empty$const)))))), prepend(path(prepend(attribute2("d", "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"), List$Empty$const)), List$Empty$const)));
 }
-var Position$AfterBegin$const = new AfterBegin;
-class BeforeEnd extends CustomType {
+function bookmark_nav() {
+  return svg2(prepend(class$("lucide lucide-bookmark-icon lucide-bookmark"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "24"), prepend(attribute2("width", "24"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), prepend(path(prepend(attribute2("d", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"), List$Empty$const)), List$Empty$const));
 }
-var Position$BeforeEnd$const = new BeforeEnd;
-class AfterEnd extends CustomType {
+function bookmark(attrs) {
+  return svg2(append2(prepend(class$("lucide lucide-bookmark-icon lucide-bookmark"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "none"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "20"), prepend(attribute2("width", "20"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), attrs), prepend(path(prepend(attribute2("d", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"), List$Empty$const)), List$Empty$const));
 }
-var Position$AfterEnd$const = new AfterEnd;
-
-// build/dev/javascript/plinth/window_ffi.mjs
-function crypto(self) {
-  const crypto2 = self.crypto;
-  if (crypto2 && crypto2 instanceof globalThis.Crypto) {
-    return Result$Ok(crypto2);
-  }
-  return Result$Error();
-}
-function self() {
-  return globalThis;
-}
-function alert(message2) {
-  window.alert(message2);
-}
-function confirm(message2) {
-  return window.confirm(message2);
-}
-function prompt(message2, defaultValue) {
-  let text4 = window.prompt(message2, defaultValue);
-  if (text4 !== null) {
-    return Result$Ok(text4);
-  } else {
-    return Result$Error();
-  }
-}
-function addEventListener4(type, listener) {
-  return window.addEventListener(type, listener);
-}
-function document2(window2) {
-  return window2.document;
-}
-async function requestWakeLock() {
-  try {
-    return Result$Ok(await window.navigator.wakeLock.request("screen"));
-  } catch (error) {
-    return Result$Error(error.toString());
-  }
-}
-function location(window2) {
-  return window2.location;
-}
-function focus2(w) {
-  return w.focus();
-}
-function innerHeight(w) {
-  return w.innerHeight;
-}
-function innerWidth(w) {
-  return w.innerWidth;
-}
-function outerHeight(w) {
-  return w.outerHeight;
-}
-function outerWidth(w) {
-  return w.outerWidth;
-}
-function screenX(w) {
-  return w.screenX;
-}
-function screenY(w) {
-  return w.screenY;
-}
-function screenTop(w) {
-  return w.screenTop;
-}
-function screenLeft(w) {
-  return w.screenLeft;
-}
-function scrollX(w) {
-  return w.scrollX;
-}
-function scrollY(w) {
-  return w.scrollY;
-}
-function opener(window2) {
-  const opener2 = window2.opener;
-  if (opener2) {
-    return Result$Ok(opener2);
-  } else {
-    return Result$Error();
-  }
-}
-function postMessage(window2, message2, targetOrigin) {
-  window2.postMessage(message2, targetOrigin);
-}
-function onMessage(worker2, callback) {
-  worker2.addEventListener("message", function(message2) {
-    callback(message2);
-  });
-}
-function open(url, target3, features) {
-  try {
-    return Result$Ok(window.open(url, target3, features));
-  } catch (error) {
-    return Result$Error(error.toString());
-  }
-}
-function close(w) {
-  w.close();
-}
-function closed(w) {
-  return w.closed;
-}
-function queueMicrotask2(callback) {
-  return window.queueMicrotask(callback);
-}
-function requestAnimationFrame(callback) {
-  return window.requestAnimationFrame(callback);
-}
-function cancelAnimationFrame(callback) {
-  return window.cancelAnimationFrame(callback);
-}
-function eval_(string) {
-  try {
-    return Result$Ok(eval(string));
-  } catch (error) {
-    return Result$Error(error.toString());
-  }
-}
-async function import_(string6) {
-  try {
-    return Result$Ok(await import(string6));
-  } catch (error) {
-    return Result$Error(error.toString());
-  }
+function bookmark_filled(attrs) {
+  return svg2(append2(prepend(class$("lucide lucide-bookmark-icon lucide-bookmark"), prepend(attribute2("stroke-linejoin", "round"), prepend(attribute2("stroke-linecap", "round"), prepend(attribute2("stroke-width", "2"), prepend(attribute2("stroke", "currentColor"), prepend(attribute2("fill", "currentColor"), prepend(attribute2("viewBox", "0 0 24 24"), prepend(attribute2("height", "20"), prepend(attribute2("width", "20"), prepend(attribute2("xmlns", "http://www.w3.org/2000/svg"), List$Empty$const)))))))))), attrs), prepend(path(prepend(attribute2("d", "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"), List$Empty$const)), List$Empty$const));
 }
 
 // build/dev/javascript/client/client/route.mjs
@@ -8465,9 +9938,18 @@ var Route$Following$const = new Following;
 class Profile extends CustomType {
 }
 var Route$Profile$const = new Profile;
+class Bookmarks extends CustomType {
+}
+var Route$Bookmarks$const = new Bookmarks;
 class Report2 extends CustomType {
 }
 var Route$Report$const = new Report2;
+class Messages extends CustomType {
+  constructor(conversation_id) {
+    super();
+    this.conversation_id = conversation_id;
+  }
+}
 function get_route() {
   let _block;
   let $ = (() => {
@@ -8528,8 +10010,12 @@ function get_route() {
         return new Activate(token);
       } else if ($4 === "following") {
         return Route$Following$const;
+      } else if ($4 === "bookmarks") {
+        return Route$Bookmarks$const;
       } else if ($4 === "reports") {
         return Route$Report$const;
+      } else if ($4 === "messages") {
+        return new Messages(Option$None$const);
       } else {
         return Route$NotFound$const;
       }
@@ -8540,6 +10026,12 @@ function get_route() {
       } else if ($4 === "users") {
         let username = $3.head;
         return new User(username);
+      } else if ($4 === "messages") {
+        let id2 = $3.head;
+        return new Messages((() => {
+          let _pipe = parse_int(id2);
+          return from_result(_pipe);
+        })());
       } else {
         return Route$NotFound$const;
       }
@@ -8625,6 +10117,18 @@ class UserClickedRepostButton extends CustomType {
     this.post = post2;
   }
 }
+class UserClickedMessageButton extends CustomType {
+  constructor(post2) {
+    super();
+    this.post = post2;
+  }
+}
+class UserClickedBookmarkButton extends CustomType {
+  constructor(post_id) {
+    super();
+    this.post_id = post_id;
+  }
+}
 class UserClickedReportButton extends CustomType {
   constructor(username) {
     super();
@@ -8637,6 +10141,18 @@ class UserClickedDeletePostButton extends CustomType {
     this.id = id2;
   }
 }
+class UserTypedDmDraft extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class UserClickedCancelDm extends CustomType {
+}
+var DmModalMessage$UserClickedCancelDm$const = new UserClickedCancelDm;
+class UserSubmittedDm extends CustomType {
+}
+var DmModalMessage$UserSubmittedDm$const = new UserSubmittedDm;
 class UserSearchModel extends CustomType {
   constructor(query, results, loading, open2, pending_usernames, request_id) {
     super();
@@ -8703,19 +10219,21 @@ class UserSubmittedReportForm extends CustomType {
   }
 }
 class PostActionModel extends CustomType {
-  constructor(reposted_posts, shared_posts, reported_users, deleting_posts) {
+  constructor(reposted_posts, shared_posts, reported_users, deleting_posts, bookmarked_posts, pending_bookmarks) {
     super();
     this.reposted_posts = reposted_posts;
     this.shared_posts = shared_posts;
     this.reported_users = reported_users;
     this.deleting_posts = deleting_posts;
+    this.bookmarked_posts = bookmarked_posts;
+    this.pending_bookmarks = pending_bookmarks;
   }
 }
 class DisplayPost extends CustomType {
-  constructor(id2, title2, body2, link, image_url, preview, created_at, author, author_id) {
+  constructor(id2, title4, body2, link, image_url, preview, created_at, author, author_id) {
     super();
     this.id = id2;
-    this.title = title2;
+    this.title = title4;
     this.body = body2;
     this.link = link;
     this.image_url = image_url;
@@ -8790,7 +10308,7 @@ function search_result_row(user, is_pending, compact) {
   })()), List$Empty$const)), List$Empty$const)));
 }
 function on_escape_close() {
-  return on("keydown", field("key", string3, (key2) => {
+  return on2("keydown", field("key", string3, (key2) => {
     if (key2 === "Escape") {
       return success(UserSearchMessage$UserClosedSearch$const);
     } else {
@@ -8807,12 +10325,12 @@ function navbar_user_search(model) {
     } else {
       return none3();
     }
-  })(), prepend(div(prepend(class$("relative flex-1 max-w-sm z-50"), List$Empty$const), prepend(div(prepend(class$("relative flex items-center"), List$Empty$const), prepend(span(prepend(class$("pointer-events-none absolute left-3 text-dripple-muted flex items-center"), List$Empty$const), prepend(search(List$Empty$const), List$Empty$const)), prepend(input(prepend(type_("text"), prepend(value(model.query), prepend(placeholder("Search users..."), prepend(attribute2("aria-label", "Search users"), prepend(attribute2("autocomplete", "off"), prepend(on_input((var0) => {
+  })(), prepend(div(prepend(class$("relative flex-1 min-w-[140px] max-w-sm z-50"), List$Empty$const), prepend(div(prepend(class$("relative flex items-center"), List$Empty$const), prepend(span(prepend(class$("pointer-events-none absolute left-3 text-dripple-muted flex items-center"), List$Empty$const), prepend(search2(List$Empty$const), List$Empty$const)), prepend(input(prepend(type_("text"), prepend(value(model.query), prepend(placeholder("Search users..."), prepend(attribute2("aria-label", "Search users"), prepend(attribute2("autocomplete", "off"), prepend(on_input((var0) => {
     return new UserTypedSearch(var0);
   }), prepend(on_focus(UserSearchMessage$UserFocusedSearch$const), prepend(on_escape_close(), prepend(class$("w-full rounded-full bg-dripple-base border border-dripple-border " + "pl-9 pr-8 py-1.5 text-sm text-dripple-text placeholder:text-dripple-muted " + "focus:outline-none focus:border-dripple-accent focus:ring-1 " + "focus:ring-dripple-accent transition-colors"), List$Empty$const)))))))))), prepend((() => {
     let $ = model.query !== "";
     if ($) {
-      return button(prepend(type_("button"), prepend(attribute2("aria-label", "Clear search"), prepend(on_click(UserSearchMessage$UserClearedSearch$const), prepend(class$("absolute right-2.5 text-dripple-muted hover:text-dripple-text " + "transition-colors cursor-pointer flex items-center"), List$Empty$const)))), prepend(x(List$Empty$const), List$Empty$const));
+      return button(prepend(type_("button"), prepend(attribute2("aria-label", "Clear search"), prepend(on_click(UserSearchMessage$UserClearedSearch$const), prepend(class$("absolute right-2.5 text-dripple-muted hover:text-dripple-text " + "transition-colors cursor-pointer flex items-center"), List$Empty$const)))), prepend(x2(List$Empty$const), List$Empty$const));
     } else {
       return none3();
     }
@@ -8845,7 +10363,7 @@ function navbar_user_search(model) {
   })(), List$Empty$const))), List$Empty$const)));
 }
 function navbar(current_user, search_model) {
-  return nav(prepend(class$("flex gap-4 p-2 px-5 justify-between items-center rounded-full bg-dripple-surface border border-dripple-border"), List$Empty$const), prepend(a(prepend(class$("font-bold text-dripple-accent hover:text-dripple-link transition-colors shrink-0"), prepend(href("/"), List$Empty$const)), prepend(text3("Dripple"), List$Empty$const)), prepend((() => {
+  return nav(prepend(class$("flex flex-wrap gap-x-4 gap-y-2 py-2 px-4 sm:px-5 justify-between items-center rounded-2xl sm:rounded-full bg-dripple-surface border border-dripple-border"), List$Empty$const), prepend(a(prepend(class$("font-bold text-dripple-accent hover:text-dripple-link transition-colors shrink-0"), prepend(href("/"), List$Empty$const)), prepend(text3("Dripple"), List$Empty$const)), prepend((() => {
     if (current_user instanceof Some && search_model instanceof Some) {
       let search3 = search_model[0];
       let _pipe = navbar_user_search(search3);
@@ -8855,7 +10373,7 @@ function navbar(current_user, search_model) {
     } else {
       return none3();
     }
-  })(), prepend(div(prepend(class$("flex gap-4 shrink-0"), List$Empty$const), (() => {
+  })(), prepend(div(prepend(class$("flex items-center gap-3 sm:gap-4 shrink-0 text-sm sm:text-base whitespace-nowrap"), List$Empty$const), (() => {
     if (current_user instanceof Some) {
       let user = current_user[0];
       let _block;
@@ -8892,22 +10410,41 @@ function user_post_to_display_post(post2, author, author_id) {
 function followed_post_to_display_post(post2) {
   return new DisplayPost(post2.post_id, post2.title, post2.body, post2.link, post2.image_url, post2.preview, post2.created_at, post2.username, post2.author_id);
 }
-function action_list(current_route) {
-  let link_class = (route) => {
-    let _block;
-    let $ = isEqual(current_route, route);
-    if ($) {
-      _block = "font-bold text-dripple-accent";
+function bookmarked_post_to_display_post(post2) {
+  return new DisplayPost(post2.post_id, post2.title, post2.body, post2.link, post2.image_url, post2.preview, post2.created_at, post2.username, post2.author_id);
+}
+function display_post_to_context(post2) {
+  return new PostContext(post2.id, post2.title, post2.body, post2.link, post2.image_url, post2.author_id, post2.author, post2.created_at);
+}
+function action_list(current_route, unread_dm_count) {
+  let link_class = (is_active) => {
+    let _block2;
+    if (is_active) {
+      _block2 = "font-bold text-dripple-accent";
     } else {
-      _block = "text-dripple-text";
+      _block2 = "text-dripple-text";
     }
-    let active = _block;
-    return "flex gap-2 hover:text-dripple-accent transition-colors " + active;
+    let active = _block2;
+    return "flex items-center gap-2 hover:text-dripple-accent transition-colors " + active;
   };
-  return div(prepend(class$("absolute left-0 flex flex-col ml-16 mt-8 text-lg"), List$Empty$const), prepend(a(prepend(class$(link_class(Route$Profile$const)), prepend(href("/profile"), List$Empty$const)), prepend(square_user_round(), prepend(text3("Profile"), List$Empty$const))), prepend(a(prepend(class$("mt-4 " + link_class(Route$Following$const)), prepend(href("/following"), List$Empty$const)), prepend(users(), prepend(text3("Following"), List$Empty$const))), List$Empty$const)));
+  let _block;
+  if (current_route instanceof Messages) {
+    _block = true;
+  } else {
+    _block = false;
+  }
+  let is_messages_route = _block;
+  return nav(prepend(attribute2("aria-label", "Primary navigation"), prepend(class$("flex flex-row flex-wrap items-center justify-center gap-x-6 gap-y-2 " + "px-4 py-2.5 rounded-xl bg-dripple-surface/60 border border-dripple-border/60 text-base " + "lg:flex-col lg:items-start lg:justify-start lg:gap-4 lg:w-44 xl:w-52 lg:shrink-0 " + "lg:bg-transparent lg:border-0 lg:p-0 lg:pl-4 xl:pl-8 lg:pt-4 lg:text-lg"), List$Empty$const)), prepend(a(prepend(class$(link_class(current_route instanceof Profile)), prepend(href("/profile"), List$Empty$const)), prepend(square_user_round(), prepend(text3("Profile"), List$Empty$const))), prepend(a(prepend(class$(link_class(current_route instanceof Following)), prepend(href("/following"), List$Empty$const)), prepend(users(), prepend(text3("Following"), List$Empty$const))), prepend(a(prepend(class$(link_class(current_route instanceof Bookmarks)), prepend(href("/bookmarks"), List$Empty$const)), prepend(bookmark_nav(), prepend(text3("Bookmarks"), List$Empty$const))), prepend(a(prepend(class$(link_class(is_messages_route)), prepend(href("/messages"), List$Empty$const)), prepend(mail(), prepend(text3("Messages"), prepend((() => {
+    let $ = unread_dm_count > 0;
+    if ($) {
+      return span(prepend(class$("ml-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-dripple-accent text-dripple-base"), List$Empty$const), prepend(text3(to_string(unread_dm_count)), List$Empty$const));
+    } else {
+      return none3();
+    }
+  })(), List$Empty$const)))), List$Empty$const)))));
 }
 function profile_list_view(profile) {
-  return div(prepend(class$("ml-16"), List$Empty$const), prepend(p(prepend(class$("font-bold mt-2"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-2 mb-4"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), List$Empty$const)));
+  return div(prepend(class$("w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 " + "bg-dripple-surface border border-dripple-border rounded-xl p-4 " + "lg:bg-transparent lg:border-0 lg:p-0"), List$Empty$const), prepend(p(prepend(class$("font-bold break-words"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-1 lg:mt-2 text-sm text-dripple-muted"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), List$Empty$const)));
 }
 function post_action_buttons(user, post2, model) {
   let _block;
@@ -8945,24 +10482,35 @@ function post_action_buttons(user, post2, model) {
   let has_report_button = can_perform_action(user, ModAction$Muted$const) && !is_author && is_admin;
   let is_reposted = contains(model.reposted_posts, post_id);
   let has_repost_button = can_perform_action(user, ModAction$Banned$const) && !is_author;
-  let is_shared = contains(model.shared_posts, post_id);
   let _block$2;
+  if (user instanceof Some) {
+    let u = user[0];
+    _block$2 = !is_author && is_none(u.mod_action);
+  } else {
+    _block$2 = false;
+  }
+  let has_message_button = _block$2;
+  let is_shared = contains(model.shared_posts, post_id);
+  let _block$3;
   let $ = post2.link;
   if ($ instanceof Some) {
     let link = $[0];
-    _block$2 = link;
+    _block$3 = link;
   } else {
     let $1 = trim(post2.body);
     if ($1 === "") {
-      _block$2 = unwrap(post2.title, "");
+      _block$3 = unwrap(post2.title, "");
     } else {
-      _block$2 = $1;
+      _block$3 = $1;
     }
   }
-  let share_text = _block$2;
+  let share_text = _block$3;
   let is_deleting = contains(model.deleting_posts, post_id);
   let has_delete_button = is_author || is_admin;
-  return div(prepend(class$("flex gap-5 mt-3 pt-3 border-t border-dripple-border/60 text-sm text-dripple-muted"), List$Empty$const), prepend((() => {
+  let is_bookmarked = contains(model.bookmarked_posts, post2.id);
+  let is_bookmark_pending = contains(model.pending_bookmarks, post2.id);
+  let has_bookmark_button = can_perform_action(user, ModAction$Banned$const);
+  return div(prepend(class$("flex flex-wrap gap-x-5 gap-y-2 mt-3 pt-3 border-t border-dripple-border/60 text-sm text-dripple-muted"), List$Empty$const), prepend((() => {
     if (has_repost_button) {
       return button((() => {
         if (is_reposted) {
@@ -8998,6 +10546,12 @@ function post_action_buttons(user, post2, model) {
     } else {
       return none3();
     }
+  })(), prepend((() => {
+    if (has_message_button) {
+      return button(prepend(type_("button"), prepend(class$("flex items-center gap-1.5 cursor-pointer group"), prepend(on_click(new UserClickedMessageButton(post2)), List$Empty$const))), prepend(div(prepend(class$("relative w-5 h-5"), List$Empty$const), prepend(message_circle(prepend(class$("group-hover:text-dripple-accent transition-colors duration-200"), List$Empty$const)), List$Empty$const)), prepend(p(prepend(class$("transition-colors duration-200 group-hover:text-dripple-accent"), List$Empty$const), prepend(text3("Message"), List$Empty$const)), List$Empty$const)));
+    } else {
+      return none3();
+    }
   })(), prepend(button((() => {
     if (is_shared) {
       return prepend(class$("flex items-center gap-1.5 cursor-not-allowed "), prepend(class$("text-dripple-success group"), List$Empty$const));
@@ -9029,6 +10583,42 @@ function post_action_buttons(user, post2, model) {
       return "Share";
     }
   })()), List$Empty$const)), List$Empty$const))), prepend((() => {
+    if (has_bookmark_button) {
+      return button((() => {
+        if (is_bookmark_pending) {
+          return prepend(type_("button"), prepend(disabled(true), prepend(class$("flex items-center gap-1.5 cursor-not-allowed opacity-70"), List$Empty$const)));
+        } else {
+          return prepend(type_("button"), prepend(class$("flex items-center gap-1.5 cursor-pointer group"), prepend(on_click(new UserClickedBookmarkButton(post2.id)), List$Empty$const)));
+        }
+      })(), prepend(div(prepend(class$("relative w-5 h-5"), List$Empty$const), prepend(bookmark(prepend(class$("absolute inset-0 transition-all duration-200 " + (() => {
+        if (is_bookmarked) {
+          return "opacity-0 scale-0";
+        } else {
+          return "opacity-100 scale-100 group-hover:text-dripple-accent";
+        }
+      })()), List$Empty$const)), prepend(bookmark_filled(prepend(class$("absolute inset-0 text-dripple-accent transition-all duration-200 " + (() => {
+        if (is_bookmarked) {
+          return "opacity-100 scale-100";
+        } else {
+          return "opacity-0 scale-0";
+        }
+      })()), List$Empty$const)), List$Empty$const))), prepend(p(prepend(class$("transition-colors duration-200 " + (() => {
+        if (is_bookmarked) {
+          return "text-dripple-accent";
+        } else {
+          return "group-hover:text-dripple-accent";
+        }
+      })()), List$Empty$const), prepend(text3((() => {
+        if (is_bookmarked) {
+          return "Bookmarked";
+        } else {
+          return "Bookmark";
+        }
+      })()), List$Empty$const)), List$Empty$const)));
+    } else {
+      return none3();
+    }
+  })(), prepend((() => {
     if (has_report_button) {
       return button(prepend((() => {
         if (is_reported) {
@@ -9088,7 +10678,7 @@ function post_action_buttons(user, post2, model) {
     } else {
       return none3();
     }
-  })(), List$Empty$const)))));
+  })(), List$Empty$const)))))));
 }
 function link_preview_card(link, preview) {
   if (preview instanceof Some) {
@@ -9139,8 +10729,8 @@ function post_content_view(post2) {
   return div(prepend(class$("space-y-3"), List$Empty$const), prepend((() => {
     let $1 = post2.title;
     if ($1 instanceof Some) {
-      let title2 = $1[0];
-      return h3(prepend(class$("font-semibold text-lg text-dripple-text break-words"), List$Empty$const), prepend(text3(title2), List$Empty$const));
+      let title4 = $1[0];
+      return h3(prepend(class$("font-semibold text-lg text-dripple-text break-words"), List$Empty$const), prepend(text3(title4), List$Empty$const));
     } else {
       return none3();
     }
@@ -9182,12 +10772,12 @@ function group_post_by_date(posts) {
   return map2(_pipe$2, (group2) => {
     let first;
     if (group2 instanceof Empty) {
-      throw makeError("let_assert", FILEPATH, "client/component", 868, "group_post_by_date", "Pattern match failed, no pattern matched the value.", {
+      throw makeError("let_assert", FILEPATH, "client/component", 1076, "group_post_by_date", "Pattern match failed, no pattern matched the value.", {
         value: group2,
-        start: 25136,
-        end: 25166,
-        pattern_start: 25147,
-        pattern_end: 25158
+        start: 31554,
+        end: 31584,
+        pattern_start: 31565,
+        pattern_end: 31576
       });
     } else {
       first = group2.head;
@@ -9195,10 +10785,10 @@ function group_post_by_date(posts) {
     return [day_key(first.created_at), group2];
   });
 }
-function post_list_view(user, posts, model) {
-  return div(prepend(class$("max-w-2xl w-full"), List$Empty$const), prepend((() => {
+function post_list_view_with_empty_message(user, posts, model, empty_message) {
+  return div(prepend(class$("max-w-2xl w-full min-w-0"), List$Empty$const), prepend((() => {
     if (posts instanceof Empty) {
-      return p(prepend(class$("mt-6"), List$Empty$const), prepend(text3("Follow a user to see their posts."), List$Empty$const));
+      return p(prepend(class$("mt-6 text-dripple-muted"), List$Empty$const), prepend(text3(empty_message), List$Empty$const));
     } else {
       let groups = group_post_by_date(posts);
       return ul(List$Empty$const, map2(groups, (group2) => {
@@ -9223,6 +10813,9 @@ function post_list_view(user, posts, model) {
       }));
     }
   })(), List$Empty$const));
+}
+function post_list_view(user, posts, model) {
+  return post_list_view_with_empty_message(user, posts, model, "Follow a user to see their posts.");
 }
 function field_input(form2, kind, name2, label2, extra_attrs) {
   let errors = field_error_messages(form2, name2);
@@ -9251,16 +10844,95 @@ function report_modal(reportee) {
     let _pipe$2 = run2(_pipe$1);
     return new UserSubmittedReportForm(_pipe$2);
   };
-  return div(prepend(class$("bg-black/60 fixed inset-0 z-50 flex items-center justify-center"), List$Empty$const), prepend(div(prepend(class$("p-8 bg-dripple-surface rounded-xl border border-dripple-border shadow-xl"), List$Empty$const), prepend(h2(prepend(class$("text-xl font-semibold text-dripple-text"), List$Empty$const), prepend(text3("Report Profile"), List$Empty$const)), prepend(form(prepend(on_submit(submitted), prepend(class$("mt-4 flex flex-col gap-4"), List$Empty$const)), prepend(input(prepend(value(reportee), prepend(type_("hidden"), prepend(name("reportee"), List$Empty$const)))), prepend(fragment2(map2(report_reason, (reason) => {
+  return div(prepend(class$("bg-black/60 fixed inset-0 z-50 flex items-center justify-center p-4"), List$Empty$const), prepend(div(prepend(class$("w-full max-w-md p-6 sm:p-8 bg-dripple-surface rounded-xl border border-dripple-border shadow-xl"), List$Empty$const), prepend(h2(prepend(class$("text-xl font-semibold text-dripple-text"), List$Empty$const), prepend(text3("Report Profile"), List$Empty$const)), prepend(form(prepend(on_submit(submitted), prepend(class$("mt-4 flex flex-col gap-4"), List$Empty$const)), prepend(input(prepend(value(reportee), prepend(type_("hidden"), prepend(name("reportee"), List$Empty$const)))), prepend(fragment2(map2(report_reason, (reason) => {
     return div(prepend(class$("flex items-center gap-2"), List$Empty$const), prepend(input(prepend(class$(radio_input_class), prepend(type_("radio"), prepend(name("reason"), prepend(value(reason), List$Empty$const))))), prepend(label(prepend(for$(reason), List$Empty$const), prepend(text3(reason), List$Empty$const)), List$Empty$const)));
   })), prepend(div(prepend(class$("flex gap-4"), List$Empty$const), prepend(button(prepend(on_click(ReportMessage$UserClickedCancel$const), prepend(dripple_button_secondary(), List$Empty$const)), prepend(text3("Cancel"), List$Empty$const)), prepend(button(prepend(type_("submit"), prepend(dripple_button(), List$Empty$const)), prepend(text3("Submit"), List$Empty$const)), List$Empty$const))), List$Empty$const)))), List$Empty$const))), List$Empty$const));
 }
-function page_range(from3, to) {
-  let $ = from3 > to;
+function post_context_card(post2) {
+  let _block;
+  let $ = string_length(post2.body) > 160;
+  if ($) {
+    _block = slice(post2.body, 0, 160) + "...";
+  } else {
+    _block = post2.body;
+  }
+  let snippet = _block;
+  return div(prepend(class$("rounded-lg border border-dripple-border bg-dripple-base/60 p-3 text-left space-y-1.5"), List$Empty$const), prepend(div(prepend(class$("flex items-center justify-between gap-2 text-xs text-dripple-muted"), List$Empty$const), prepend(a(prepend(href("/users/" + post2.author_username), prepend(class$("font-medium text-dripple-link hover:underline truncate"), List$Empty$const)), prepend(text3("@" + post2.author_username), List$Empty$const)), prepend(span(prepend(class$("shrink-0"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(post2.created_at))), List$Empty$const)), List$Empty$const))), prepend((() => {
+    let $1 = post2.title;
+    if ($1 instanceof Some) {
+      let title4 = $1[0];
+      return p(prepend(class$("text-sm font-semibold text-dripple-text break-words"), List$Empty$const), prepend(text3(title4), List$Empty$const));
+    } else {
+      return none3();
+    }
+  })(), prepend((() => {
+    let $1 = trim(snippet);
+    if ($1 === "") {
+      return none3();
+    } else {
+      let text4 = $1;
+      return p(prepend(class$("text-xs text-dripple-text/90 whitespace-pre-wrap break-words"), List$Empty$const), prepend(text3(text4), List$Empty$const));
+    }
+  })(), prepend((() => {
+    let $1 = post2.image_url;
+    if ($1 instanceof Some) {
+      let img2 = $1[0];
+      return img(prepend(src(img2), prepend(alt(unwrap(post2.title, "Post image")), prepend(class$("mt-1 max-h-32 w-full object-cover rounded-md border border-dripple-border"), List$Empty$const))));
+    } else {
+      return none3();
+    }
+  })(), prepend((() => {
+    let $1 = post2.link;
+    if ($1 instanceof Some) {
+      let link = $1[0];
+      return a(prepend(href(link), prepend(target("_blank"), prepend(rel("noopener noreferrer"), prepend(class$("block text-xs text-dripple-link hover:underline truncate"), List$Empty$const)))), prepend(text3(link), List$Empty$const));
+    } else {
+      return none3();
+    }
+  })(), List$Empty$const))))));
+}
+function dm_modal(post2, draft, sending, error, ws_connected) {
+  let trimmed = trim(draft);
+  let char_count = string_length(draft);
+  let over_limit = char_count > dm_body_max_length;
+  let can_send = ws_connected && !sending && trimmed !== "" && !over_limit;
+  return div(prepend(class$("bg-black/60 fixed inset-0 z-50 flex items-center justify-center p-4"), List$Empty$const), prepend(div(prepend(class$("w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 bg-dripple-surface rounded-xl border border-dripple-border shadow-xl space-y-4"), List$Empty$const), prepend(div(prepend(class$("flex items-center justify-between"), List$Empty$const), prepend(h2(prepend(class$("text-lg font-semibold text-dripple-text"), List$Empty$const), prepend(text3("Message @" + post2.author), List$Empty$const)), prepend(button(prepend(type_("button"), prepend(on_click(DmModalMessage$UserClickedCancelDm$const), prepend(class$("text-dripple-muted hover:text-dripple-text cursor-pointer p-1"), List$Empty$const))), prepend(x2(List$Empty$const), List$Empty$const)), List$Empty$const))), prepend(div(prepend(class$("space-y-1"), List$Empty$const), prepend(p(prepend(class$("text-xs text-dripple-muted"), List$Empty$const), prepend(text3("Replying to post:"), List$Empty$const)), prepend(post_context_card(display_post_to_context(post2)), List$Empty$const))), prepend((() => {
+    if (ws_connected) {
+      return none3();
+    } else {
+      return p(prepend(class$("text-xs text-dripple-warning"), List$Empty$const), prepend(text3("Connecting to messaging server..."), List$Empty$const));
+    }
+  })(), prepend((() => {
+    if (error instanceof Some) {
+      let msg = error[0];
+      return p(prepend(class$("text-sm text-dripple-warning"), List$Empty$const), prepend(text3(msg), List$Empty$const));
+    } else {
+      return none3();
+    }
+  })(), prepend(form(prepend(on_submit((_) => {
+    return DmModalMessage$UserSubmittedDm$const;
+  }), prepend(class$("space-y-3"), List$Empty$const)), prepend(textarea(prepend(name("body"), prepend(rows(4), prepend(placeholder("Write your message to @" + post2.author + "..."), prepend(disabled(sending), prepend(class$(dripple_input() + " resize-none"), prepend(on_input((var0) => {
+    return new UserTypedDmDraft(var0);
+  }), List$Empty$const)))))), draft), prepend(div(prepend(class$("flex items-center justify-between"), List$Empty$const), prepend(span(prepend(class$((() => {
+    if (over_limit) {
+      return "text-xs text-dripple-warning";
+    } else {
+      return "text-xs text-dripple-muted";
+    }
+  })()), List$Empty$const), prepend(text3(to_string(char_count) + " / " + to_string(dm_body_max_length)), List$Empty$const)), prepend(div(prepend(class$("flex gap-3"), List$Empty$const), prepend(button(prepend(type_("button"), prepend(on_click(DmModalMessage$UserClickedCancelDm$const), prepend(dripple_button_secondary(), List$Empty$const))), prepend(text3("Cancel"), List$Empty$const)), prepend(button(prepend(type_("submit"), prepend(disabled(!can_send), prepend(dripple_button(), List$Empty$const))), prepend(text3((() => {
+    if (sending) {
+      return "Sending...";
+    } else {
+      return "Send";
+    }
+  })()), List$Empty$const)), List$Empty$const))), List$Empty$const))), List$Empty$const))), List$Empty$const)))))), List$Empty$const));
+}
+function page_range(from5, to) {
+  let $ = from5 > to;
   if ($) {
     return List$Empty$const;
   } else {
-    return prepend(new PageNumber(from3), page_range(from3 + 1, to));
+    return prepend(new PageNumber(from5), page_range(from5 + 1, to));
   }
 }
 function page_numbers(current, total_pages) {
@@ -9279,7 +10951,7 @@ function page_numbers(current, total_pages) {
       } else {
         _block = min(current - 1, total_pages - 1);
       }
-      let start5 = _block;
+      let start6 = _block;
       let _block$1;
       let $1 = current + 1 >= total_pages - 2;
       if ($1) {
@@ -9288,9 +10960,9 @@ function page_numbers(current, total_pages) {
         _block$1 = max(current + 1, 2);
       }
       let end = _block$1;
-      let middle = page_range(start5, end);
+      let middle = page_range(start6, end);
       let _block$2;
-      let $2 = start5 > 2;
+      let $2 = start6 > 2;
       if ($2) {
         _block$2 = prepend(new PageNumber(1), prepend(PageItem$Ellipsis$const, List$Empty$const));
       } else {
@@ -9343,12 +11015,12 @@ function pagination_view(pagination, loading, on_page_change) {
 }
 function inline_user_search(model) {
   let has_query = trim(model.query) !== "";
-  return div(prepend(class$("space-y-3"), List$Empty$const), prepend(h2(prepend(class$("text-xs font-semibold uppercase tracking-wider text-dripple-link"), List$Empty$const), prepend(text3("Find Users"), List$Empty$const)), prepend(div(prepend(class$("relative flex items-center"), List$Empty$const), prepend(span(prepend(class$("pointer-events-none absolute left-3.5 text-dripple-muted flex items-center"), List$Empty$const), prepend(search(List$Empty$const), List$Empty$const)), prepend(input(prepend(type_("text"), prepend(value(model.query), prepend(placeholder("Search users by username..."), prepend(attribute2("aria-label", "Search users by username"), prepend(attribute2("autocomplete", "off"), prepend(on_input((var0) => {
+  return div(prepend(class$("space-y-3"), List$Empty$const), prepend(h2(prepend(class$("text-xs font-semibold uppercase tracking-wider text-dripple-link"), List$Empty$const), prepend(text3("Find Users"), List$Empty$const)), prepend(div(prepend(class$("relative flex items-center"), List$Empty$const), prepend(span(prepend(class$("pointer-events-none absolute left-3.5 text-dripple-muted flex items-center"), List$Empty$const), prepend(search2(List$Empty$const), List$Empty$const)), prepend(input(prepend(type_("text"), prepend(value(model.query), prepend(placeholder("Search users by username..."), prepend(attribute2("aria-label", "Search users by username"), prepend(attribute2("autocomplete", "off"), prepend(on_input((var0) => {
     return new UserTypedSearch(var0);
   }), prepend(on_focus(UserSearchMessage$UserFocusedSearch$const), prepend(on_escape_close(), prepend(class$("w-full rounded-xl bg-dripple-surface border border-dripple-border " + "pl-10 pr-9 py-2.5 text-dripple-text placeholder:text-dripple-muted " + "focus:outline-none focus:border-dripple-accent focus:ring-1 " + "focus:ring-dripple-accent transition-colors"), List$Empty$const)))))))))), prepend((() => {
     let $ = model.query !== "";
     if ($) {
-      return button(prepend(type_("button"), prepend(attribute2("aria-label", "Clear search"), prepend(on_click(UserSearchMessage$UserClearedSearch$const), prepend(class$("absolute right-3 text-dripple-muted hover:text-dripple-text " + "transition-colors cursor-pointer flex items-center"), List$Empty$const)))), prepend(x(List$Empty$const), List$Empty$const));
+      return button(prepend(type_("button"), prepend(attribute2("aria-label", "Clear search"), prepend(on_click(UserSearchMessage$UserClearedSearch$const), prepend(class$("absolute right-3 text-dripple-muted hover:text-dripple-text " + "transition-colors cursor-pointer flex items-center"), List$Empty$const)))), prepend(x2(List$Empty$const), List$Empty$const));
     } else {
       return none3();
     }
@@ -9394,7 +11066,7 @@ class ServerActivatedUser extends CustomType {
     this[0] = $0;
   }
 }
-class Model extends CustomType {
+class Model2 extends CustomType {
   constructor(token) {
     super();
     this.token = token;
@@ -9407,7 +11079,7 @@ function activate_user(token) {
   });
   return post(url, null$(), handler);
 }
-function view(model) {
+function view2(model) {
   let $ = model.token;
   if ($ instanceof Some) {
     let token = $[0];
@@ -9415,6 +11087,42 @@ function view(model) {
   } else {
     return none3();
   }
+}
+
+// build/dev/javascript/client/client/page/bookmarks.mjs
+class Model3 extends CustomType {
+  constructor(auth_user, bookmarks, pagination, loading, post_action) {
+    super();
+    this.auth_user = auth_user;
+    this.bookmarks = bookmarks;
+    this.pagination = pagination;
+    this.loading = loading;
+    this.post_action = post_action;
+  }
+}
+class PostActionMessage extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class UserClickedPage extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+function view3(model) {
+  return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0"), List$Empty$const), prepend(h1(prepend(class$("text-xl font-bold text-dripple-text mt-4 mb-2"), List$Empty$const), prepend(text3("Bookmarks"), List$Empty$const)), prepend((() => {
+    let _pipe = post_list_view_with_empty_message(model.auth_user, map2(model.bookmarks, (post2) => {
+      return bookmarked_post_to_display_post(post2);
+    }), model.post_action, "You haven't bookmarked any posts yet.");
+    return map10(_pipe, (var0) => {
+      return new PostActionMessage(var0);
+    });
+  })(), prepend(pagination_view(model.pagination, model.loading, (var0) => {
+    return new UserClickedPage(var0);
+  }), List$Empty$const)))), List$Empty$const));
 }
 
 // build/dev/javascript/client/client/page/create_post.mjs
@@ -9509,7 +11217,7 @@ class UserSubmittedForm extends CustomType {
 }
 var Message$UserSubmittedForm$const = new UserSubmittedForm;
 var image_input_id = "create-post-image-input";
-function init() {
+function init2() {
   return new FormPage("", "", Option$None$const, Option$None$const, Option$None$const, false, PreviewState$Idle$const, Option$None$const);
 }
 function is_supported_image_file(name2, mime_type) {
@@ -9534,14 +11242,14 @@ function repost(post2) {
     return new ServerSavedRepost(var0);
   }));
 }
-function save_post(title2, body2, image) {
+function save_post(title4, body2, image) {
   return from2((dispatch2) => {
     let _block;
     if (image instanceof Some) {
       let img2 = image[0];
-      _block = submit_post_with_image(title2, body2, img2.file);
+      _block = submit_post_with_image(title4, body2, img2.file);
     } else {
-      _block = submit_post_without_image(title2, body2);
+      _block = submit_post_without_image(title4, body2);
     }
     let req = _block;
     let _pipe = req;
@@ -9578,7 +11286,7 @@ function preview_section(preview_state) {
 function create_post_view(title_input, body_input, selected_image, image_error, form_error, submitting, preview_state) {
   let detected_url = extract_first_url(body_input);
   let can_submit = !submitting && (trim(body_input) !== "" || is_some(selected_image));
-  let on_file_change = on("change", map3(dynamic, (ev) => {
+  let on_file_change = on2("change", map3(dynamic, (ev) => {
     return new UserSelectedImage(extract_selected_file(ev));
   }));
   return form(prepend(on_submit((_) => {
@@ -9622,7 +11330,7 @@ function create_post_view(title_input, body_input, selected_image, image_error, 
     }
   })()), List$Empty$const)), List$Empty$const)), List$Empty$const))))))));
 }
-function view2(model) {
+function view4(model) {
   let title_input = model.title_input;
   let body_input = model.body_input;
   let selected_image = model.selected_image;
@@ -9652,7 +11360,7 @@ class SearchMessage2 extends CustomType {
     this[0] = $0;
   }
 }
-class Model2 extends CustomType {
+class Model4 extends CustomType {
   constructor(usernames, search3) {
     super();
     this.usernames = usernames;
@@ -9667,15 +11375,15 @@ function fetch_followed_users() {
   let handler = expect_json(decoder, (var0) => {
     return new ServerReturnedFollowedUsers(var0);
   });
-  return get3(url, handler);
+  return get4(url, handler);
 }
 function user_list_view(usernames) {
   return fragment2(map2(usernames, (username) => {
-    return div(prepend(class$("flex w-full justify-between items-center bg-dripple-surface " + "border border-dripple-border rounded-xl px-4 py-3 mb-3"), List$Empty$const), prepend(a(prepend(class$("text-xl font-medium hover:text-dripple-link transition-colors"), prepend(href("/users/" + username), List$Empty$const)), prepend(text3("@" + username), List$Empty$const)), prepend(button(prepend(on_click(new UserClickedUnfollowButton(username)), prepend(dripple_button(), List$Empty$const)), prepend(text3("Unfollow"), List$Empty$const)), List$Empty$const)));
+    return div(prepend(class$("flex w-full justify-between items-center gap-3 bg-dripple-surface " + "border border-dripple-border rounded-xl px-4 py-3 mb-3"), List$Empty$const), prepend(a(prepend(class$("text-lg sm:text-xl font-medium hover:text-dripple-link transition-colors truncate min-w-0"), prepend(href("/users/" + username), List$Empty$const)), prepend(text3("@" + username), List$Empty$const)), prepend(button(prepend(on_click(new UserClickedUnfollowButton(username)), prepend(dripple_button(), prepend(class$("shrink-0 mt-0"), List$Empty$const))), prepend(text3("Unfollow"), List$Empty$const)), List$Empty$const)));
   }));
 }
-function view3(model) {
-  return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(action_list(Route$Following$const), prepend(div(prepend(class$("max-w-2xl w-full mt-4 space-y-6"), List$Empty$const), prepend((() => {
+function view5(model) {
+  return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0 mt-2 space-y-6"), List$Empty$const), prepend((() => {
     let _pipe = inline_user_search(model.search);
     return map10(_pipe, (var0) => {
       return new SearchMessage2(var0);
@@ -9687,11 +11395,11 @@ function view3(model) {
     } else {
       return user_list_view(model.usernames);
     }
-  })(), List$Empty$const))), List$Empty$const))), prepend(div(List$Empty$const, List$Empty$const), List$Empty$const))));
+  })(), List$Empty$const))), List$Empty$const))), List$Empty$const));
 }
 
 // build/dev/javascript/client/client/page/home.mjs
-class Model3 extends CustomType {
+class Model5 extends CustomType {
   constructor(auth_user, posts, pagination, loading, post_action) {
     super();
     this.auth_user = auth_user;
@@ -9701,29 +11409,29 @@ class Model3 extends CustomType {
     this.post_action = post_action;
   }
 }
-class PostActionMessage extends CustomType {
+class PostActionMessage2 extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
   }
 }
-class UserClickedPage extends CustomType {
+class UserClickedPage2 extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
   }
 }
-function view4(model) {
-  return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full"), List$Empty$const), prepend((() => {
+function view6(model) {
+  return div(prepend(class$("flex justify-center"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0"), List$Empty$const), prepend((() => {
     let _pipe = post_list_view(model.auth_user, map2(model.posts, (post2) => {
       return followed_post_to_display_post(post2);
     }), model.post_action);
     return map10(_pipe, (var0) => {
-      return new PostActionMessage(var0);
+      return new PostActionMessage2(var0);
     });
   })(), prepend(pagination_view(model.pagination, model.loading, (var0) => {
-    return new UserClickedPage(var0);
-  }), List$Empty$const))), prepend(div(List$Empty$const, List$Empty$const), List$Empty$const)));
+    return new UserClickedPage2(var0);
+  }), List$Empty$const))), List$Empty$const));
 }
 // build/dev/javascript/glaze_basecoat/glaze/basecoat/button.mjs
 function submit(attrs, children) {
@@ -9738,7 +11446,7 @@ class LoginData extends CustomType {
     this.password = password;
   }
 }
-class Model4 extends CustomType {
+class Model6 extends CustomType {
   constructor(form2, error) {
     super();
     this.form = form2;
@@ -9811,14 +11519,225 @@ function form_view(form2, err) {
     }
   })(), prepend(submit(prepend(dripple_button(), List$Empty$const), prepend(text3("Login"), List$Empty$const)), List$Empty$const)))))), List$Empty$const)));
 }
-function view5(model) {
+function view7(model) {
   let form2 = model.form;
   let error = model.error;
   return form_view(form2, error);
 }
 
+// build/dev/javascript/client/client/page/messages.mjs
+class Model7 extends CustomType {
+  constructor(current_user, conversations, active_conversation_id, messages, loading_conversations, loading_messages, draft, sending, error, ws_connected) {
+    super();
+    this.current_user = current_user;
+    this.conversations = conversations;
+    this.active_conversation_id = active_conversation_id;
+    this.messages = messages;
+    this.loading_conversations = loading_conversations;
+    this.loading_messages = loading_messages;
+    this.draft = draft;
+    this.sending = sending;
+    this.error = error;
+    this.ws_connected = ws_connected;
+  }
+}
+class UserSelectedConversation extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class UserTypedMessage extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+class UserSubmittedMessage extends CustomType {
+}
+var Message$UserSubmittedMessage$const = new UserSubmittedMessage;
+function composer_view(model, other_username, is_restricted) {
+  if (is_restricted) {
+    return div(prepend(class$("p-3 border-t border-dripple-border text-xs text-dripple-warning bg-dripple-base/40"), List$Empty$const), prepend(text3("Muted or banned users cannot send direct messages."), List$Empty$const));
+  } else {
+    let trimmed = trim(model.draft);
+    let over_limit = string_length(model.draft) > dm_body_max_length;
+    let can_send = model.ws_connected && !model.sending && trimmed !== "" && !over_limit;
+    return form(prepend(on_submit((_) => {
+      return Message$UserSubmittedMessage$const;
+    }), prepend(class$("p-3 border-t border-dripple-border flex items-end gap-2"), List$Empty$const)), prepend(textarea(prepend(name("message"), prepend(rows(2), prepend(placeholder("Message @" + other_username + "..."), prepend(disabled(model.sending), prepend(class$(dripple_input() + " flex-1 min-w-0 resize-none"), prepend(on_input((var0) => {
+      return new UserTypedMessage(var0);
+    }), List$Empty$const)))))), model.draft), prepend(button(prepend(type_("submit"), prepend(disabled(!can_send), prepend(dripple_button(), prepend(class$("flex items-center gap-1.5 shrink-0"), List$Empty$const)))), prepend(send4(List$Empty$const), prepend(text3((() => {
+      let $ = model.sending;
+      if ($) {
+        return "Sending";
+      } else {
+        return "Send";
+      }
+    })()), List$Empty$const))), List$Empty$const)));
+  }
+}
+function message_bubble(msg, current_user) {
+  let _block;
+  if (current_user instanceof Some) {
+    let user = current_user[0];
+    _block = user.id === msg.sender_id;
+  } else {
+    _block = false;
+  }
+  let is_mine = _block;
+  return div(prepend(class$("flex " + (() => {
+    if (is_mine) {
+      return "justify-end";
+    } else {
+      return "justify-start";
+    }
+  })()), List$Empty$const), prepend(div(prepend(class$("max-w-[80%] rounded-xl p-3 space-y-2 border " + (() => {
+    if (is_mine) {
+      return "bg-dripple-accent/15 border-dripple-accent/40 text-dripple-text";
+    } else {
+      return "bg-dripple-base border-dripple-border text-dripple-text";
+    }
+  })()), List$Empty$const), prepend((() => {
+    let $ = msg.post_context;
+    if ($ instanceof Some) {
+      let post_ctx = $[0];
+      return div(prepend(class$("space-y-1"), List$Empty$const), prepend(p(prepend(class$("text-[11px] text-dripple-muted"), List$Empty$const), prepend(text3("Attached post:"), List$Empty$const)), prepend(post_context_card(post_ctx), List$Empty$const)));
+    } else {
+      return none3();
+    }
+  })(), prepend(p(prepend(class$("text-sm whitespace-pre-wrap break-words"), List$Empty$const), prepend(text3(msg.body), List$Empty$const)), prepend(p(prepend(class$("text-[11px] text-dripple-muted text-right"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(msg.created_at))), List$Empty$const)), List$Empty$const)))), List$Empty$const));
+}
+function conversation_item(conv, active_id) {
+  let is_active = isEqual(active_id, new Some(conv.id));
+  let _block;
+  let $ = conv.last_message;
+  if ($ instanceof Some) {
+    let msg = $[0];
+    let _block$1;
+    let $1 = msg.post_context;
+    if ($1 instanceof Some) {
+      _block$1 = "[Post] ";
+    } else {
+      _block$1 = "";
+    }
+    let prefix = _block$1;
+    _block = prefix + msg.body;
+  } else {
+    _block = "No messages";
+  }
+  let preview_text = _block;
+  return li(List$Empty$const, prepend(button(prepend(type_("button"), prepend(on_click(new UserSelectedConversation(conv.id)), prepend(class$("w-full text-left px-4 py-3 transition-colors cursor-pointer " + (() => {
+    if (is_active) {
+      return "bg-dripple-surface-hover";
+    } else {
+      return "hover:bg-dripple-surface-hover/60";
+    }
+  })()), List$Empty$const))), prepend(div(prepend(class$("flex items-center justify-between gap-2"), List$Empty$const), prepend(span(prepend(class$("font-medium text-sm text-dripple-text truncate"), List$Empty$const), prepend(text3("@" + conv.other_username), List$Empty$const)), prepend((() => {
+    let $1 = conv.unread_count > 0;
+    if ($1) {
+      return span(prepend(class$("px-2 py-0.5 text-xs font-semibold rounded-full bg-dripple-accent text-dripple-base shrink-0"), List$Empty$const), prepend(text3(to_string(conv.unread_count)), List$Empty$const));
+    } else {
+      return span(prepend(class$("text-xs text-dripple-muted shrink-0"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(conv.updated_at))), List$Empty$const));
+    }
+  })(), List$Empty$const))), prepend(p(prepend(class$("text-xs text-dripple-muted truncate mt-1"), List$Empty$const), prepend(text3(preview_text), List$Empty$const)), List$Empty$const))), List$Empty$const));
+}
+function view8(model) {
+  let _block;
+  let $ = model.active_conversation_id;
+  if ($ instanceof Some) {
+    let active_id = $[0];
+    let _pipe = find(model.conversations, (c) => {
+      return c.id === active_id;
+    });
+    _block = from_result(_pipe);
+  } else {
+    _block = $;
+  }
+  let active_conversation = _block;
+  let _block$1;
+  let $1 = model.current_user;
+  if ($1 instanceof Some) {
+    let user = $1[0];
+    _block$1 = is_some(user.mod_action);
+  } else {
+    _block$1 = true;
+  }
+  let is_restricted = _block$1;
+  return div(prepend(class$("flex justify-center pt-2"), List$Empty$const), prepend(div(prepend(class$("max-w-4xl w-full bg-dripple-surface border border-dripple-border rounded-xl overflow-hidden grid grid-cols-1 grid-rows-[minmax(8rem,12rem)_minmax(0,1fr)] md:grid-cols-3 md:grid-rows-1 h-[calc(100dvh-11rem)] lg:h-[calc(100dvh-7.5rem)] min-h-[28rem] max-h-[48rem]"), List$Empty$const), prepend(div(prepend(class$("border-b md:border-b-0 md:border-r border-dripple-border flex flex-col min-h-0 overflow-hidden"), List$Empty$const), prepend(div(prepend(class$("px-4 py-3 border-b border-dripple-border flex items-center justify-between"), List$Empty$const), prepend(h1(prepend(class$("font-semibold text-base text-dripple-text"), List$Empty$const), prepend(text3("Messages"), List$Empty$const)), prepend(span(prepend(class$((() => {
+    let $2 = model.ws_connected;
+    if ($2) {
+      return "w-2 h-2 rounded-full bg-dripple-success";
+    } else {
+      return "w-2 h-2 rounded-full bg-dripple-warning";
+    }
+  })()), prepend(title((() => {
+    let $2 = model.ws_connected;
+    if ($2) {
+      return "Connected";
+    } else {
+      return "Reconnecting...";
+    }
+  })()), List$Empty$const)), List$Empty$const), List$Empty$const))), prepend(div(prepend(class$("flex-1 overflow-y-auto"), List$Empty$const), prepend((() => {
+    let $2 = model.loading_conversations;
+    let $3 = model.conversations;
+    if ($2) {
+      if ($3 instanceof Empty) {
+        return p(prepend(class$("p-4 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Loading conversations..."), List$Empty$const));
+      } else {
+        let conversations = $3;
+        return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map2(conversations, (conv) => {
+          return conversation_item(conv, model.active_conversation_id);
+        }));
+      }
+    } else if ($3 instanceof Empty) {
+      return p(prepend(class$("p-4 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("No messages yet. Click Message on any post to start a conversation."), List$Empty$const));
+    } else {
+      let conversations = $3;
+      return ul(prepend(class$("divide-y divide-dripple-border/60"), List$Empty$const), map2(conversations, (conv) => {
+        return conversation_item(conv, model.active_conversation_id);
+      }));
+    }
+  })(), List$Empty$const)), List$Empty$const))), prepend(div(prepend(class$("md:col-span-2 flex flex-col min-h-0 overflow-hidden"), List$Empty$const), (() => {
+    if (active_conversation instanceof Some) {
+      let conv = active_conversation[0];
+      return prepend(div(prepend(class$("px-4 py-3 border-b border-dripple-border flex items-center justify-between"), List$Empty$const), prepend(a(prepend(href("/users/" + conv.other_username), prepend(class$("font-semibold text-dripple-text hover:text-dripple-link transition-colors"), List$Empty$const)), prepend(text3("@" + conv.other_username), List$Empty$const)), List$Empty$const)), prepend(div(prepend(class$("flex-1 overflow-y-auto p-4 space-y-3"), List$Empty$const), (() => {
+        let $2 = model.loading_messages;
+        let $3 = model.messages;
+        if ($2) {
+          if ($3 instanceof Empty) {
+            return prepend(p(prepend(class$("text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Loading messages..."), List$Empty$const)), List$Empty$const);
+          } else {
+            let messages = $3;
+            return map2(messages, (msg) => {
+              return message_bubble(msg, model.current_user);
+            });
+          }
+        } else if ($3 instanceof Empty) {
+          return prepend(p(prepend(class$("text-sm text-dripple-muted"), List$Empty$const), prepend(text3("No messages in this conversation yet."), List$Empty$const)), List$Empty$const);
+        } else {
+          let messages = $3;
+          return map2(messages, (msg) => {
+            return message_bubble(msg, model.current_user);
+          });
+        }
+      })()), prepend((() => {
+        let $2 = model.error;
+        if ($2 instanceof Some) {
+          let err = $2[0];
+          return div(prepend(class$("px-4 py-2 text-xs text-dripple-warning border-t border-dripple-border/60"), List$Empty$const), prepend(text3(err), List$Empty$const));
+        } else {
+          return none3();
+        }
+      })(), prepend(composer_view(model, conv.other_username, is_restricted), List$Empty$const))));
+    } else {
+      return prepend(div(prepend(class$("flex-1 flex items-center justify-center p-8 text-sm text-dripple-muted"), List$Empty$const), prepend(text3("Select a conversation to view messages."), List$Empty$const)), List$Empty$const);
+    }
+  })()), List$Empty$const))), List$Empty$const));
+}
+
 // build/dev/javascript/client/client/page/profile.mjs
-class Model5 extends CustomType {
+class Model8 extends CustomType {
   constructor(profile, post_action, current_user, loading) {
     super();
     this.profile = profile;
@@ -9827,13 +11746,13 @@ class Model5 extends CustomType {
     this.loading = loading;
   }
 }
-class PostActionMessage2 extends CustomType {
+class PostActionMessage3 extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
   }
 }
-class UserClickedPage2 extends CustomType {
+class UserClickedPage3 extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
@@ -9850,21 +11769,21 @@ function fetch_auth_user_profile(page) {
   let handler = expect_json(user_profile_decoder(), (var0) => {
     return new ServerReturnedAuthUserProfile(var0);
   });
-  return get3(url, handler);
+  return get4(url, handler);
 }
-function view6(model) {
+function view9(model) {
   let $ = model.profile;
   if ($ instanceof Some) {
     let profile = $[0];
-    return div(prepend(class$("flex justify-center gap-6 pt-4 px-4"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full"), List$Empty$const), prepend((() => {
+    return div(prepend(class$("flex flex-col-reverse lg:flex-row justify-center items-center lg:items-start gap-6 pt-2"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0"), List$Empty$const), prepend((() => {
       let _pipe = post_list_view(model.current_user, map2(profile.posts, (post2) => {
         return user_post_to_display_post(post2, profile.username, profile.id);
       }), model.post_action);
       return map10(_pipe, (var0) => {
-        return new PostActionMessage2(var0);
+        return new PostActionMessage3(var0);
       });
     })(), prepend(pagination_view(profile.pagination, model.loading, (var0) => {
-      return new UserClickedPage2(var0);
+      return new UserClickedPage3(var0);
     }), List$Empty$const))), prepend(profile_list_view(profile), List$Empty$const)));
   } else {
     return none3();
@@ -9941,13 +11860,13 @@ function register_view(form2) {
   };
   return form(prepend(on_submit(submitted), prepend(method("post"), prepend(class$("max-w-sm mx-auto"), List$Empty$const))), prepend(h1(prepend(class$("text-xl font-bold my-4 text-dripple-text"), List$Empty$const), prepend(text3("Create a New Account"), List$Empty$const)), prepend(label2(prepend(class$("block mb-1 text-sm text-dripple-text"), List$Empty$const), prepend(text3("Username"), List$Empty$const)), prepend(input2(prepend(class$(input_class), prepend(name("username"), prepend(value(field_value(form2, "username")), prepend(minlength(username_min_length), prepend(maxlength(username_max_length), prepend(required(true), List$Empty$const))))))), prepend(label2(prepend(class$("block mb-1 text-sm text-dripple-text"), List$Empty$const), prepend(text3("Email"), List$Empty$const)), prepend(email(prepend(class$(input_class), prepend(name("email"), prepend(value(field_value(form2, "email")), prepend(maxlength(email_max_length), prepend(required(true), List$Empty$const)))))), prepend(label2(prepend(class$("block mb-1 text-sm text-dripple-text"), List$Empty$const), prepend(text3("Password"), List$Empty$const)), prepend(password(prepend(class$(input_class), prepend(name("password"), prepend(value(field_value(form2, "password")), prepend(minlength(password_min_length), prepend(maxlength(password_max_length), prepend(required(true), List$Empty$const))))))), prepend(button(prepend(type_("submit"), prepend(dripple_button(), List$Empty$const)), prepend(text3("Create Account"), List$Empty$const)), List$Empty$const)))))))));
 }
-function view7(model) {
+function view10(model) {
   let form2 = model.form;
   return register_view(form2);
 }
 
 // build/dev/javascript/client/client/page/report.mjs
-class Model6 extends CustomType {
+class Model9 extends CustomType {
   constructor(current_user, reports) {
     super();
     this.current_user = current_user;
@@ -10004,7 +11923,7 @@ function fetch_pending_reports() {
   let handler = expect_json(decoder, (var0) => {
     return new ServerReturnedPendingReports(var0);
   });
-  return get3(url, handler);
+  return get4(url, handler);
 }
 function ban_user(reportee) {
   let url = "/v1/bans";
@@ -10030,7 +11949,7 @@ function dismiss_report(id2) {
   });
   return patch(url, body2, handler);
 }
-function view8(model) {
+function view11(model) {
   let $ = model.current_user;
   if ($ instanceof Some) {
     let user = $[0];
@@ -10038,14 +11957,14 @@ function view8(model) {
     let $1 = user.role_level >= admin_level;
     if ($1) {
       echo(model.reports, undefined, "src/client/page/report.gleam", 78);
-      return table(prepend(class$("mx-auto mt-8 bg-dripple-surface border border-dripple-border rounded-xl overflow-hidden border-collapse"), List$Empty$const), append2(prepend(tr(prepend(class$("bg-dripple-base/40 text-dripple-link"), List$Empty$const), prepend(th(prepend(class$("border border-dripple-border p-3 text-left"), List$Empty$const), prepend(text3("Reporter"), List$Empty$const)), prepend(th(prepend(class$("border border-dripple-border p-3 text-left"), List$Empty$const), prepend(text3("Reportee"), List$Empty$const)), prepend(th(prepend(class$("border border-dripple-border p-3 text-left"), List$Empty$const), prepend(text3("Reason"), List$Empty$const)), prepend(th(prepend(class$("border border-dripple-border p-3 text-left"), List$Empty$const), prepend(text3("Status"), List$Empty$const)), prepend(th(prepend(class$("border border-dripple-border p-3 text-left"), List$Empty$const), prepend(text3("Created At"), List$Empty$const)), prepend(th(prepend(class$("border border-dripple-border p-3 text-left"), List$Empty$const), prepend(text3("Action"), List$Empty$const)), List$Empty$const))))))), List$Empty$const), map2(model.reports, (report) => {
-        return tr(prepend(class$("hover:bg-dripple-surface-hover transition-colors"), List$Empty$const), prepend(td(prepend(class$("border border-dripple-border p-3"), List$Empty$const), prepend(text3(report.reporter), List$Empty$const)), prepend(td(prepend(class$("border border-dripple-border p-3"), List$Empty$const), prepend(text3(report.reportee), List$Empty$const)), prepend(td(prepend(class$("border border-dripple-border p-3"), List$Empty$const), prepend(text3(report.reason), List$Empty$const)), prepend(td(prepend(class$("border border-dripple-border p-3"), List$Empty$const), prepend(text3(report.status), List$Empty$const)), prepend(td(prepend(class$("border border-dripple-border p-3 text-dripple-muted"), List$Empty$const), prepend(text3((() => {
+      return div(prepend(class$("w-full max-w-5xl mx-auto mt-4 overflow-x-auto rounded-xl border border-dripple-border bg-dripple-surface"), List$Empty$const), prepend(table(prepend(class$("w-full border-collapse text-sm"), List$Empty$const), append2(prepend(tr(prepend(class$("bg-dripple-base/40 text-dripple-link"), List$Empty$const), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reporter"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reportee"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Reason"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Status"), List$Empty$const)), prepend(th(prepend(class$("border-b border-r border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Created At"), List$Empty$const)), prepend(th(prepend(class$("border-b border-dripple-border p-3 text-left whitespace-nowrap"), List$Empty$const), prepend(text3("Action"), List$Empty$const)), List$Empty$const))))))), List$Empty$const), map2(model.reports, (report) => {
+        return tr(prepend(class$("hover:bg-dripple-surface-hover transition-colors"), List$Empty$const), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3 whitespace-nowrap"), List$Empty$const), prepend(text3(report.reporter), List$Empty$const)), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3 whitespace-nowrap"), List$Empty$const), prepend(text3(report.reportee), List$Empty$const)), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3"), List$Empty$const), prepend(text3(report.reason), List$Empty$const)), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3 whitespace-nowrap"), List$Empty$const), prepend(text3(report.status), List$Empty$const)), prepend(td(prepend(class$("border-t border-r border-dripple-border p-3 text-dripple-muted whitespace-nowrap"), List$Empty$const), prepend(text3((() => {
           let ts = from_unix_seconds(report.created_at);
           let $2 = to_calendar(ts, local_offset());
           let date2 = $2[0];
           return to_string(date2.day) + " " + month_to_string(date2.month) + ", " + to_string(date2.year);
-        })()), List$Empty$const)), prepend(td(prepend(class$("border border-dripple-border p-3 flex gap-3"), List$Empty$const), prepend(button(prepend(on_click(new UserClickedMuteButton(report.reporter)), prepend(class$("text-dripple-link hover:underline hover:cursor-pointer"), List$Empty$const)), prepend(text3("Mute"), List$Empty$const)), prepend(button(prepend(on_click(new UserClickedBanButton(report.reportee)), prepend(class$("text-dripple-warning hover:underline hover:cursor-pointer"), List$Empty$const)), prepend(text3("Ban"), List$Empty$const)), prepend(button(prepend(on_click(new UserClickedDismissButton(report.id)), prepend(class$("text-dripple-muted hover:text-dripple-text hover:underline hover:cursor-pointer"), List$Empty$const)), prepend(text3("Dismiss"), List$Empty$const)), List$Empty$const)))), List$Empty$const)))))));
-      })));
+        })()), List$Empty$const)), prepend(td(prepend(class$("border-t border-dripple-border p-3 whitespace-nowrap"), List$Empty$const), prepend(div(prepend(class$("flex items-center gap-3"), List$Empty$const), prepend(button(prepend(on_click(new UserClickedMuteButton(report.reporter)), prepend(class$("text-dripple-link hover:underline hover:cursor-pointer"), List$Empty$const)), prepend(text3("Mute"), List$Empty$const)), prepend(button(prepend(on_click(new UserClickedBanButton(report.reportee)), prepend(class$("text-dripple-warning hover:underline hover:cursor-pointer"), List$Empty$const)), prepend(text3("Ban"), List$Empty$const)), prepend(button(prepend(on_click(new UserClickedDismissButton(report.id)), prepend(class$("text-dripple-muted hover:text-dripple-text hover:underline hover:cursor-pointer"), List$Empty$const)), prepend(text3("Dismiss"), List$Empty$const)), List$Empty$const)))), List$Empty$const)), List$Empty$const)))))));
+      }))), List$Empty$const));
     } else {
       return none3();
     }
@@ -10089,15 +12008,15 @@ class Echo$Inspector {
       return false;
     }
   }
-  #float(float3) {
-    const string6 = float3.toString().replace("+", "");
+  #float(float4) {
+    const string6 = float4.toString().replace("+", "");
     if (string6.indexOf(".") >= 0) {
       return string6;
     } else {
       const index5 = string6.indexOf("e");
       if (index5 >= 0) {
         return string6.slice(0, index5) + ".0" + string6.slice(index5);
-      } else if (globalThis.Number.isInteger(float3)) {
+      } else if (globalThis.Number.isInteger(float4)) {
         return string6 + ".0";
       } else {
         return "//js(" + string6 + ")";
@@ -10166,10 +12085,10 @@ class Echo$Inspector {
     const head = name2 === "Object" ? "" : name2 + " ";
     return `//js(${head}{${body2}})`;
   }
-  #dict(map11) {
+  #dict(map13) {
     let body2 = "dict.from_list([";
     let first = true;
-    let key_value_pairs = fold(map11, [], (pairs, key2, value3) => {
+    let key_value_pairs = fold(map13, [], (pairs, key2, value3) => {
       pairs.push([key2, value3]);
       return pairs;
     });
@@ -10197,15 +12116,15 @@ class Echo$Inspector {
     let list_out = "[";
     let current = list4;
     while (current instanceof NonEmpty) {
-      let element4 = current.head;
+      let element5 = current.head;
       current = current.tail;
       if (list_out !== "[") {
         list_out += ", ";
       }
-      list_out += this.inspect(element4);
+      list_out += this.inspect(element5);
       if (char_out) {
-        if (globalThis.Number.isInteger(element4) && element4 >= 32 && element4 <= 126) {
-          char_out += globalThis.String.fromCharCode(element4);
+        if (globalThis.Number.isInteger(element5) && element5 >= 32 && element5 <= 126) {
+          char_out += globalThis.String.fromCharCode(element5);
         } else {
           char_out = null;
         }
@@ -10289,13 +12208,13 @@ class UserClickedUnfollow extends CustomType {
     this[0] = $0;
   }
 }
-class UserClickedPage3 extends CustomType {
+class UserClickedPage4 extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
   }
 }
-class PostActionMessage3 extends CustomType {
+class PostActionMessage4 extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
@@ -10313,7 +12232,7 @@ class ServerDeletedFollower extends CustomType {
     this[0] = $0;
   }
 }
-class Model7 extends CustomType {
+class Model10 extends CustomType {
   constructor(profile, current_user, post_action, loading) {
     super();
     this.profile = profile;
@@ -10337,25 +12256,27 @@ function unfollow_user(username) {
   return delete$2(url, null$(), handler);
 }
 function profile_list_view2(profile, current_user) {
-  return div(prepend(class$("ml-16"), List$Empty$const), prepend(p(prepend(class$("font-bold mt-2"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-2 mb-4"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), prepend((() => {
+  return div(prepend(class$("w-full max-w-2xl lg:w-56 lg:shrink-0 lg:mt-8 " + "bg-dripple-surface border border-dripple-border rounded-xl p-4 " + "flex items-center justify-between gap-4 " + "lg:block lg:bg-transparent lg:border-0 lg:p-0"), List$Empty$const), prepend(div(prepend(class$("min-w-0"), List$Empty$const), prepend(p(prepend(class$("font-bold break-words"), List$Empty$const), prepend(text3(profile.username), List$Empty$const)), prepend(p(prepend(class$("mt-1 lg:mt-2 lg:mb-4 text-sm text-dripple-muted"), List$Empty$const), prepend(text3(format_day(from_unix_seconds(profile.created_at))), List$Empty$const)), List$Empty$const))), prepend((() => {
     if (current_user instanceof Some) {
       let user = current_user[0];
-      let $ = contains(profile.followees, user.id);
-      if ($) {
-        return button(prepend(on_click(new UserClickedUnfollow(profile.username)), prepend(dripple_button(), List$Empty$const)), prepend(text3("Unfollow"), List$Empty$const));
-      } else {
-        return button(prepend(on_click(new UserClickedFollow(profile.username)), prepend(dripple_button(), List$Empty$const)), prepend(text3("Follow"), List$Empty$const));
-      }
+      return div(prepend(class$("shrink-0"), List$Empty$const), prepend((() => {
+        let $ = contains(profile.followees, user.id);
+        if ($) {
+          return button(prepend(on_click(new UserClickedUnfollow(profile.username)), prepend(dripple_button(), List$Empty$const)), prepend(text3("Unfollow"), List$Empty$const));
+        } else {
+          return button(prepend(on_click(new UserClickedFollow(profile.username)), prepend(dripple_button(), List$Empty$const)), prepend(text3("Follow"), List$Empty$const));
+        }
+      })(), List$Empty$const));
     } else {
       return none3();
     }
-  })(), List$Empty$const))));
+  })(), List$Empty$const)));
 }
-function view9(model) {
+function view12(model) {
   let $ = model.profile;
   if ($ instanceof Some) {
     let profile = $[0];
-    return div(prepend(class$("flex justify-center gap-6 pt-4 px-4"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full"), List$Empty$const), prepend((() => {
+    return div(prepend(class$("flex flex-col-reverse lg:flex-row justify-center items-center lg:items-start gap-6 pt-2"), List$Empty$const), prepend(div(prepend(class$("max-w-2xl w-full min-w-0"), List$Empty$const), prepend((() => {
       let _pipe = post_list_view((() => {
         let $1 = model.current_user;
         if ($1 instanceof Some) {
@@ -10367,10 +12288,10 @@ function view9(model) {
         return user_post_to_display_post(post2, profile.username, profile.id);
       }), model.post_action);
       return map10(_pipe, (var0) => {
-        return new PostActionMessage3(var0);
+        return new PostActionMessage4(var0);
       });
     })(), prepend(pagination_view(profile.pagination, model.loading, (var0) => {
-      return new UserClickedPage3(var0);
+      return new UserClickedPage4(var0);
     }), List$Empty$const))), prepend(profile_list_view2(profile, model.current_user), List$Empty$const)));
   } else {
     return none3();
@@ -10432,19 +12353,28 @@ class Profile2 extends CustomType {
     this[0] = $0;
   }
 }
+class Bookmarks2 extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
 class Report3 extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
   }
 }
-function init2(route) {
+class Messages2 extends CustomType {
+}
+var PageModel$Messages$const = new Messages2;
+function init3(route) {
   if (route instanceof Home) {
-    return new Home2(new Model3(Option$None$const, List$Empty$const, pagination_from_total(1, default_page_size, 0), false, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const)));
+    return new Home2(new Model5(Option$None$const, List$Empty$const, pagination_from_total(1, default_page_size, 0), false, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const)));
   } else if (route instanceof CreatePost) {
-    return new CreatePost2(init());
+    return new CreatePost2(init2());
   } else if (route instanceof Login) {
-    return new Login3(new Model4(login_form(), Option$None$const));
+    return new Login3(new Model6(login_form(), Option$None$const));
   } else if (route instanceof Register) {
     return new Register2(new FormPage2(register_form()));
   } else if (route instanceof Logout) {
@@ -10452,15 +12382,19 @@ function init2(route) {
   } else if (route instanceof NotFound) {
     return PageModel$NotFound$const;
   } else if (route instanceof User) {
-    return new User2(new Model7(Option$None$const, Option$None$const, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), false));
+    return new User2(new Model10(Option$None$const, Option$None$const, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), false));
   } else if (route instanceof Activate) {
-    return new Activate2(new Model(Option$None$const));
+    return new Activate2(new Model2(Option$None$const));
   } else if (route instanceof Following) {
-    return new Following2(new Model2(List$Empty$const, empty_user_search()));
+    return new Following2(new Model4(List$Empty$const, empty_user_search()));
   } else if (route instanceof Profile) {
-    return new Profile2(new Model5(Option$None$const, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), Option$None$const, false));
+    return new Profile2(new Model8(Option$None$const, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), Option$None$const, false));
+  } else if (route instanceof Bookmarks) {
+    return new Bookmarks2(new Model3(Option$None$const, List$Empty$const, pagination_from_total(1, default_page_size, 0), false, new PostActionModel(List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const)));
+  } else if (route instanceof Report2) {
+    return new Report3(new Model9(Option$None$const, List$Empty$const));
   } else {
-    return new Report3(new Model6(Option$None$const, List$Empty$const));
+    return PageModel$Messages$const;
   }
 }
 
@@ -10493,7 +12427,7 @@ class SharedState extends CustomType {
   }
 }
 class LoggedInModel extends CustomType {
-  constructor(shared_state, pending_repost, reposted_posts, followed_users, posts, home_pagination, current_user, show_report_modal, pending_report, reported_users, deleting_posts, reports, navbar_search, following_search) {
+  constructor(shared_state, pending_repost, reposted_posts, followed_users, posts, home_pagination, current_user, show_report_modal, pending_report, reported_users, deleting_posts, bookmarked_post_ids, pending_bookmarks, bookmarks, bookmarks_pagination, reports, navbar_search, following_search, ws_connected, conversations, active_conversation_id, active_messages, loading_conversations, loading_messages, chat_draft, sending_chat, dm_error, dm_modal_post, dm_modal_draft, dm_modal_sending, dm_modal_error) {
     super();
     this.shared_state = shared_state;
     this.pending_repost = pending_repost;
@@ -10506,9 +12440,26 @@ class LoggedInModel extends CustomType {
     this.pending_report = pending_report;
     this.reported_users = reported_users;
     this.deleting_posts = deleting_posts;
+    this.bookmarked_post_ids = bookmarked_post_ids;
+    this.pending_bookmarks = pending_bookmarks;
+    this.bookmarks = bookmarks;
+    this.bookmarks_pagination = bookmarks_pagination;
     this.reports = reports;
     this.navbar_search = navbar_search;
     this.following_search = following_search;
+    this.ws_connected = ws_connected;
+    this.conversations = conversations;
+    this.active_conversation_id = active_conversation_id;
+    this.active_messages = active_messages;
+    this.loading_conversations = loading_conversations;
+    this.loading_messages = loading_messages;
+    this.chat_draft = chat_draft;
+    this.sending_chat = sending_chat;
+    this.dm_error = dm_error;
+    this.dm_modal_post = dm_modal_post;
+    this.dm_modal_draft = dm_modal_draft;
+    this.dm_modal_sending = dm_modal_sending;
+    this.dm_modal_error = dm_modal_error;
   }
 }
 class NavbarSearch extends CustomType {
@@ -10534,6 +12485,13 @@ class NavbarMessage extends CustomType {
 }
 
 class ReportMessage extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class DmModalMessage extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
@@ -10596,7 +12554,61 @@ class ProfileMessage extends CustomType {
   }
 }
 
+class BookmarksMessage extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
 class ReportPageMessage extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class MessagesPageMessage extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class WsOpened extends CustomType {
+}
+var Message$WsOpened$const = new WsOpened;
+
+class WsReceived extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class WsErrored extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class ServerReturnedConversations extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class ServerReturnedConversationMessages extends CustomType {
+  constructor(conversation_id, res) {
+    super();
+    this.conversation_id = conversation_id;
+    this.res = res;
+  }
+}
+
+class ServerMarkedConversationRead extends CustomType {
   constructor($0) {
     super();
     this[0] = $0;
@@ -10667,6 +12679,36 @@ class ServerReturnedReportedUsers extends CustomType {
   }
 }
 
+class ServerReturnedBookmarkedPostIds extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class ServerReturnedBookmarks extends CustomType {
+  constructor($0) {
+    super();
+    this[0] = $0;
+  }
+}
+
+class ServerBookmarkedPost extends CustomType {
+  constructor(post_id, res) {
+    super();
+    this.post_id = post_id;
+    this.res = res;
+  }
+}
+
+class ServerUnbookmarkedPost extends CustomType {
+  constructor(post_id, res) {
+    super();
+    this.post_id = post_id;
+    this.res = res;
+  }
+}
+
 class ServerDeletedPost extends CustomType {
   constructor(id2, res) {
     super();
@@ -10708,14 +12750,14 @@ class ServerUnfollowedFromSearch extends CustomType {
     this.res = res;
   }
 }
-function public_layout(_, view10, message2) {
+function public_layout(_, view13, message2) {
   return fragment2(prepend(div(prepend(class$("bg-dripple-base text-dripple-text"), prepend(class$("min-h-dvh p-4"), List$Empty$const)), prepend((() => {
     let _pipe = navbar(Option$None$const, Option$None$const);
     return map10(_pipe, (var0) => {
       return new NavbarMessage(var0);
     });
   })(), prepend((() => {
-    let _pipe = view10;
+    let _pipe = view13;
     return map10(_pipe, message2);
   })(), List$Empty$const))), List$Empty$const));
 }
@@ -10726,19 +12768,19 @@ function view_public(model) {
   } else if ($ instanceof CreatePost) {
     return none3();
   } else if ($ instanceof Login) {
-    return public_layout(model, view5((() => {
+    return public_layout(model, view7((() => {
       let $1 = model.shared_state.page_model;
       if ($1 instanceof Login3) {
         let model$1 = $1[0];
         return model$1;
       } else {
-        return new Model4(login_form(), Option$None$const);
+        return new Model6(login_form(), Option$None$const);
       }
     })()), (var0) => {
       return new LoginMessage(var0);
     });
   } else if ($ instanceof Register) {
-    return public_layout(model, view7((() => {
+    return public_layout(model, view10((() => {
       let $1 = model.shared_state.page_model;
       if ($1 instanceof Register2) {
         let model$1 = $1[0];
@@ -10754,38 +12796,47 @@ function view_public(model) {
   } else if ($ instanceof NotFound) {
     return none3();
   } else if ($ instanceof User) {
-    return public_layout(model, view9(new Model7(model.shared_state.profile, Option$None$const, new PostActionModel(List$Empty$const, model.shared_state.shared_posts, List$Empty$const, List$Empty$const), model.shared_state.loading_posts)), (var0) => {
+    return public_layout(model, view12(new Model10(model.shared_state.profile, Option$None$const, new PostActionModel(List$Empty$const, model.shared_state.shared_posts, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const), model.shared_state.loading_posts)), (var0) => {
       return new UserProfileMessage(var0);
     });
   } else if ($ instanceof Activate) {
-    return public_layout(model, view(new Model(model.token)), (var0) => {
+    return public_layout(model, view2(new Model2(model.token)), (var0) => {
       return new ActivateMessage(var0);
     });
   } else if ($ instanceof Following) {
     return none3();
   } else if ($ instanceof Profile) {
     return none3();
+  } else if ($ instanceof Bookmarks) {
+    return none3();
+  } else if ($ instanceof Report2) {
+    return none3();
   } else {
     return none3();
   }
 }
-function layout(model, view10, message2) {
+function total_unread_dms(conversations) {
+  return fold2(conversations, 0, (acc, conv) => {
+    return acc + conv.unread_count;
+  });
+}
+function layout(model, view13, message2) {
   return fragment2(prepend(div(prepend(class$("bg-dripple-base text-dripple-text"), prepend(class$("min-h-dvh p-4"), List$Empty$const)), prepend((() => {
     let _pipe = navbar(model.current_user, new Some(model.navbar_search));
     return map10(_pipe, (var0) => {
       return new NavbarMessage(var0);
     });
-  })(), prepend((() => {
+  })(), prepend(div(prepend(class$("mt-4 flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-6"), List$Empty$const), prepend((() => {
     let $ = model.current_user;
     if ($ instanceof Some) {
-      return action_list(model.shared_state.current_route);
+      return action_list(model.shared_state.current_route, total_unread_dms(model.conversations));
     } else {
       return none3();
     }
-  })(), prepend((() => {
-    let _pipe = view10;
+  })(), prepend(main(prepend(class$("flex-1 min-w-0"), List$Empty$const), prepend((() => {
+    let _pipe = view13;
     return map10(_pipe, message2);
-  })(), prepend((() => {
+  })(), List$Empty$const)), List$Empty$const))), prepend((() => {
     let $ = model.show_report_modal;
     if ($) {
       let $1 = model.pending_report;
@@ -10801,22 +12852,33 @@ function layout(model, view10, message2) {
     } else {
       return none3();
     }
+  })(), prepend((() => {
+    let $ = model.dm_modal_post;
+    if ($ instanceof Some) {
+      let post2 = $[0];
+      let _pipe = dm_modal(post2, model.dm_modal_draft, model.dm_modal_sending, model.dm_modal_error, model.ws_connected);
+      return map10(_pipe, (var0) => {
+        return new DmModalMessage(var0);
+      });
+    } else {
+      return none3();
+    }
   })(), List$Empty$const))))), List$Empty$const));
 }
 function view_logged_in(model) {
   let $ = model.shared_state.current_route;
   if ($ instanceof Home) {
-    return layout(model, view4(new Model3(model.current_user, model.posts, model.home_pagination, model.shared_state.loading_posts, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts))), (var0) => {
+    return layout(model, view6(new Model5(model.current_user, model.posts, model.home_pagination, model.shared_state.loading_posts, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts, model.bookmarked_post_ids, model.pending_bookmarks))), (var0) => {
       return new HomeMessage(var0);
     });
   } else if ($ instanceof CreatePost) {
-    return layout(model, view2((() => {
+    return layout(model, view4((() => {
       let $1 = model.shared_state.page_model;
       if ($1 instanceof CreatePost2) {
         let page = $1[0];
         return page;
       } else {
-        return init();
+        return init2();
       }
     })()), (var0) => {
       return new CreatePostMessage(var0);
@@ -10830,26 +12892,34 @@ function view_logged_in(model) {
   } else if ($ instanceof NotFound) {
     return none3();
   } else if ($ instanceof User) {
-    return layout(model, view9(new Model7(model.shared_state.profile, model.current_user, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts), model.shared_state.loading_posts)), (var0) => {
+    return layout(model, view12(new Model10(model.shared_state.profile, model.current_user, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts, model.bookmarked_post_ids, model.pending_bookmarks), model.shared_state.loading_posts)), (var0) => {
       return new UserProfileMessage(var0);
     });
   } else if ($ instanceof Activate) {
     return none3();
   } else if ($ instanceof Following) {
-    return layout(model, view3(new Model2(model.followed_users, model.following_search)), (var0) => {
+    return layout(model, view5(new Model4(model.followed_users, model.following_search)), (var0) => {
       return new FollowingMessage(var0);
     });
   } else if ($ instanceof Profile) {
-    return layout(model, view6(new Model5(model.shared_state.profile, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts), model.current_user, model.shared_state.loading_posts)), (var0) => {
+    return layout(model, view9(new Model8(model.shared_state.profile, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts, model.bookmarked_post_ids, model.pending_bookmarks), model.current_user, model.shared_state.loading_posts)), (var0) => {
       return new ProfileMessage(var0);
     });
-  } else {
-    return layout(model, view8(new Model6(model.current_user, model.reports)), (var0) => {
+  } else if ($ instanceof Bookmarks) {
+    return layout(model, view3(new Model3(model.current_user, model.bookmarks, model.bookmarks_pagination, model.shared_state.loading_posts, new PostActionModel(model.reposted_posts, model.shared_state.shared_posts, model.reported_users, model.deleting_posts, model.bookmarked_post_ids, model.pending_bookmarks))), (var0) => {
+      return new BookmarksMessage(var0);
+    });
+  } else if ($ instanceof Report2) {
+    return layout(model, view11(new Model9(model.current_user, model.reports)), (var0) => {
       return new ReportPageMessage(var0);
+    });
+  } else {
+    return layout(model, view8(new Model7(model.current_user, model.conversations, model.active_conversation_id, model.active_messages, model.loading_conversations, model.loading_messages, model.chat_draft, model.sending_chat, model.dm_error, model.ws_connected)), (var0) => {
+      return new MessagesPageMessage(var0);
     });
   }
 }
-function view10(model) {
+function view13(model) {
   if (model instanceof LoggedIn) {
     let model$1 = model[0];
     return view_logged_in(model$1);
@@ -10858,13 +12928,300 @@ function view10(model) {
     return view_public(model$1);
   }
 }
+function ws_url() {
+  let _block;
+  let $ = (() => {
+    let _pipe = self();
+    let _pipe$1 = location(_pipe);
+    let _pipe$2 = href2(_pipe$1);
+    return parse3(_pipe$2);
+  })();
+  if ($ instanceof Ok2) {
+    let parsed = $[0];
+    _block = parsed;
+  } else {
+    _block = empty;
+  }
+  let current = _block;
+  let _block$1;
+  let $1 = current.scheme;
+  if ($1 instanceof Some && $1[0] === "https") {
+    _block$1 = "wss";
+  } else {
+    _block$1 = "ws";
+  }
+  let scheme = _block$1;
+  let host = unwrap(current.host, "localhost");
+  let $2 = current.port;
+  if ($2 instanceof Some) {
+    if (host === "localhost") {
+      let $3 = $2[0];
+      if ($3 === 1234) {
+        return "ws://localhost:8000/v1/ws";
+      } else {
+        let port = $3;
+        return scheme + "://" + host + ":" + to_string(port) + "/v1/ws";
+      }
+    } else if (host === "127.0.0.1") {
+      let $3 = $2[0];
+      if ($3 === 1234) {
+        return "ws://localhost:8000/v1/ws";
+      } else {
+        let port = $3;
+        return scheme + "://" + host + ":" + to_string(port) + "/v1/ws";
+      }
+    } else {
+      let port = $2[0];
+      return scheme + "://" + host + ":" + to_string(port) + "/v1/ws";
+    }
+  } else {
+    return scheme + "://" + host + "/v1/ws";
+  }
+}
+function subscriptions(model) {
+  if (model instanceof LoggedIn) {
+    let logged_in = model[0];
+    let $ = logged_in.current_user;
+    if ($ instanceof Some) {
+      let user = $[0];
+      if (!isEqual(user.mod_action, new Some(ModAction$Banned$const))) {
+        return websocket2(ws_url(), Message$WsOpened$const, (var0) => {
+          return new WsReceived(var0);
+        }, (var0) => {
+          return new WsErrored(var0);
+        });
+      } else {
+        return none5();
+      }
+    } else {
+      return none5();
+    }
+  } else {
+    return none5();
+  }
+}
+function rsvp_error_to_string(err) {
+  if (err instanceof BadBody) {
+    return "bad body";
+  } else if (err instanceof BadUrl) {
+    let url = err[0];
+    return "bad url: " + url;
+  } else if (err instanceof HttpError) {
+    let res = err[0];
+    let $ = parse2(res.body, decode_error_response());
+    if ($ instanceof Ok2) {
+      let err$1 = $[0];
+      return err$1;
+    } else {
+      return "failed decoding error";
+    }
+  } else if (err instanceof JsonError) {
+    return "json error";
+  } else if (err instanceof NetworkError2) {
+    return "network error";
+  } else {
+    return "unhandled response";
+  }
+}
+function mark_conversation_read_http(conversation_id) {
+  let url = "/v1/conversations/" + to_string(conversation_id) + "/read";
+  let handler = expect_ok_response((var0) => {
+    return new ServerMarkedConversationRead(var0);
+  });
+  return post(url, null$(), handler);
+}
+function fetch_conversation_messages(conversation_id) {
+  let url = "/v1/conversations/" + to_string(conversation_id) + "/messages?page=1&limit=50";
+  let handler = expect_json(direct_messages_decoder(), (_capture) => {
+    return new ServerReturnedConversationMessages(conversation_id, _capture);
+  });
+  return get4(url, handler);
+}
+function send_ws_event(event4) {
+  let _block;
+  let _pipe = ws_client_event_to_json(event4);
+  _block = to_string2(_pipe);
+  let payload = _block;
+  return websocket_send(ws_url(), new TextFrame(payload));
+}
+function upsert_conversation(conversations, updated) {
+  let others = filter(conversations, (c) => {
+    return c.id !== updated.id;
+  });
+  let _pipe = prepend(updated, others);
+  return sort(_pipe, (a2, b) => {
+    return compare(b.updated_at, a2.updated_at);
+  });
+}
+function handle_ws_server_text(logged_in, raw) {
+  let $ = parse2(raw, ws_server_event_decoder());
+  if ($ instanceof Ok2) {
+    let $1 = $[0];
+    if ($1 instanceof NewMessage) {
+      let message2 = $1.message;
+      let conversation = $1.conversation;
+      let _block;
+      let $2 = logged_in.current_user;
+      if ($2 instanceof Some) {
+        let user = $2[0];
+        _block = user.id === message2.sender_id;
+      } else {
+        _block = false;
+      }
+      let is_from_me = _block;
+      let _block$1;
+      let $3 = logged_in.shared_state.current_route;
+      let $4 = logged_in.active_conversation_id;
+      if ($4 instanceof Some && $3 instanceof Messages) {
+        let id2 = $4[0];
+        _block$1 = id2 === message2.conversation_id;
+      } else {
+        _block$1 = false;
+      }
+      let is_active_open = _block$1;
+      let _block$2;
+      let $5 = is_active_open && !is_from_me;
+      if ($5) {
+        _block$2 = new ConversationSummary(conversation.id, conversation.other_user_id, conversation.other_username, conversation.last_message, 0, conversation.updated_at);
+      } else {
+        _block$2 = conversation;
+      }
+      let adjusted_conv = _block$2;
+      let next_conversations = upsert_conversation(logged_in.conversations, adjusted_conv);
+      let _block$3;
+      let $6 = isEqual(logged_in.active_conversation_id, new Some(message2.conversation_id));
+      if ($6) {
+        let already_exists = any(logged_in.active_messages, (m) => {
+          return m.id === message2.id;
+        });
+        if (already_exists) {
+          _block$3 = logged_in.active_messages;
+        } else {
+          _block$3 = append2(logged_in.active_messages, prepend(message2, List$Empty$const));
+        }
+      } else {
+        _block$3 = logged_in.active_messages;
+      }
+      let next_messages = _block$3;
+      let _block$4;
+      let $8 = is_from_me && logged_in.dm_modal_sending;
+      if ($8) {
+        _block$4 = [Option$None$const, "", false, Option$None$const];
+      } else {
+        _block$4 = [
+          logged_in.dm_modal_post,
+          logged_in.dm_modal_draft,
+          logged_in.dm_modal_sending,
+          logged_in.dm_modal_error
+        ];
+      }
+      let $7 = _block$4;
+      let dm_modal_post = $7[0];
+      let dm_modal_draft = $7[1];
+      let dm_modal_sending = $7[2];
+      let dm_modal_error = $7[3];
+      let _block$5;
+      let $10 = is_from_me && logged_in.sending_chat && isEqual(logged_in.active_conversation_id, new Some(message2.conversation_id));
+      if ($10) {
+        _block$5 = ["", false];
+      } else {
+        _block$5 = [logged_in.chat_draft, logged_in.sending_chat];
+      }
+      let $9 = _block$5;
+      let chat_draft = $9[0];
+      let sending_chat = $9[1];
+      let _block$6;
+      let $11 = is_active_open && !is_from_me;
+      if ($11) {
+        _block$6 = send_ws_event(new MarkConversationRead(message2.conversation_id));
+      } else {
+        _block$6 = none2();
+      }
+      let read_effect = _block$6;
+      return [
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, logged_in.active_conversation_id, next_messages, logged_in.loading_conversations, logged_in.loading_messages, chat_draft, sending_chat, logged_in.dm_error, dm_modal_post, dm_modal_draft, dm_modal_sending, dm_modal_error)),
+        read_effect
+      ];
+    } else if ($1 instanceof ConversationRead) {
+      let conversation_id = $1.conversation_id;
+      let reader_id = $1.reader_id;
+      let read_at = $1.read_at;
+      let _block;
+      let $2 = logged_in.current_user;
+      if ($2 instanceof Some) {
+        let user = $2[0];
+        _block = user.id === reader_id;
+      } else {
+        _block = false;
+      }
+      let is_self = _block;
+      let _block$1;
+      if (is_self) {
+        _block$1 = map2(logged_in.conversations, (conv) => {
+          let $32 = conv.id === conversation_id;
+          if ($32) {
+            return new ConversationSummary(conv.id, conv.other_user_id, conv.other_username, conv.last_message, 0, conv.updated_at);
+          } else {
+            return conv;
+          }
+        });
+      } else {
+        _block$1 = logged_in.conversations;
+      }
+      let next_conversations = _block$1;
+      let _block$2;
+      let $3 = isEqual(logged_in.active_conversation_id, new Some(conversation_id));
+      if ($3) {
+        _block$2 = map2(logged_in.active_messages, (msg) => {
+          let $4 = msg.sender_id !== reader_id && is_none(msg.read_at);
+          if ($4) {
+            return new DirectMessage(msg.id, msg.conversation_id, msg.sender_id, msg.sender_username, msg.body, msg.post_context, new Some(read_at), msg.created_at);
+          } else {
+            return msg;
+          }
+        });
+      } else {
+        _block$2 = logged_in.active_messages;
+      }
+      let next_messages = _block$2;
+      return [
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, logged_in.active_conversation_id, next_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+        none2()
+      ];
+    } else if ($1 instanceof WsError) {
+      let message2 = $1.message;
+      return [
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, false, new Some(message2), logged_in.dm_modal_post, logged_in.dm_modal_draft, false, (() => {
+          let $2 = logged_in.dm_modal_post;
+          if ($2 instanceof Some) {
+            return new Some(message2);
+          } else {
+            return logged_in.dm_modal_error;
+          }
+        })())),
+        none2()
+      ];
+    } else {
+      return [new LoggedIn(logged_in), none2()];
+    }
+  } else {
+    return [new LoggedIn(logged_in), none2()];
+  }
+}
+function fetch_conversations() {
+  let url = "/v1/conversations";
+  let handler = expect_json(conversations_decoder(), (var0) => {
+    return new ServerReturnedConversations(var0);
+  });
+  return get4(url, handler);
+}
 function set_error(model, error) {
   if (model instanceof LoggedIn) {
     let model$1 = model[0];
     return new LoggedIn(new LoggedInModel((() => {
       let _record = model$1.shared_state;
       return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, new Some(error));
-    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search));
+    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error));
   } else {
     let model$1 = model[0];
     return new Public(new PublicModel((() => {
@@ -10879,14 +13236,14 @@ function clear_pending_search_user(search3, username) {
   }), search3.request_id);
 }
 function map_both_searches(logged_in, updater) {
-  return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, updater(logged_in.navbar_search), updater(logged_in.following_search));
+  return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, updater(logged_in.navbar_search), updater(logged_in.following_search), logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error);
 }
 function fetch_posts(page) {
   let url = "/v1/posts?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
   let handler = expect_json(paginated_posts_decoder(), (var0) => {
     return new ServerReturnedPostList(var0);
   });
-  return get3(url, handler);
+  return get4(url, handler);
 }
 function refresh_after_follow_change(logged_in) {
   let $ = logged_in.shared_state.current_route;
@@ -10915,9 +13272,9 @@ function update_search_follow_state(search3, username, is_following) {
 }
 function set_search_model(logged_in, target3, search3) {
   if (target3 instanceof NavbarSearch) {
-    return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, search3, logged_in.following_search);
+    return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, search3, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error);
   } else {
-    return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, logged_in.navbar_search, search3);
+    return new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, search3, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error);
   }
 }
 function get_search_model(logged_in, target3) {
@@ -10932,37 +13289,14 @@ function search_users(target3, request_id, query) {
   let handler = expect_json(user_search_results_decoder(), (_capture) => {
     return new ServerReturnedUserSearch(target3, request_id, _capture);
   });
-  return get3(url, handler);
+  return get4(url, handler);
 }
-function rsvp_error_to_string(err) {
-  if (err instanceof BadBody) {
-    return "bad body";
-  } else if (err instanceof BadUrl) {
-    let url = err[0];
-    return "bad url: " + url;
-  } else if (err instanceof HttpError) {
-    let res = err[0];
-    let $ = parse2(res.body, decode_error_response());
-    if ($ instanceof Ok2) {
-      let err$1 = $[0];
-      return err$1;
-    } else {
-      return "failed decoding error";
-    }
-  } else if (err instanceof JsonError) {
-    return "json error";
-  } else if (err instanceof NetworkError2) {
-    return "network error";
-  } else {
-    return "unhandled response";
-  }
-}
-function fetch_profile(username, page) {
-  let url = "/v1/users/" + username + "?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
-  let handler = expect_json(user_profile_decoder(), (var0) => {
-    return new ServerReturnedUserProfile(var0);
+function fetch_bookmarks(page) {
+  let url = "/v1/bookmarks?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
+  let handler = expect_json(paginated_bookmarks_decoder(), (var0) => {
+    return new ServerReturnedBookmarks(var0);
   });
-  return get3(url, handler);
+  return get4(url, handler);
 }
 function set_loading_posts(model, loading) {
   if (model instanceof LoggedIn) {
@@ -10970,7 +13304,7 @@ function set_loading_posts(model, loading) {
     return new LoggedIn(new LoggedInModel((() => {
       let _record = model$1.shared_state;
       return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, loading, _record.page_model, _record.error);
-    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search));
+    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error));
   } else {
     let model$1 = model[0];
     return new Public(new PublicModel((() => {
@@ -10978,6 +13312,13 @@ function set_loading_posts(model, loading) {
       return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, loading, _record.page_model, _record.error);
     })(), model$1.token));
   }
+}
+function fetch_profile(username, page) {
+  let url = "/v1/users/" + username + "?page=" + to_string(page) + "&limit=" + to_string(default_page_size);
+  let handler = expect_json(user_profile_decoder(), (var0) => {
+    return new ServerReturnedUserProfile(var0);
+  });
+  return get4(url, handler);
 }
 function report_user(reportee, reason) {
   let url = "/v1/reports";
@@ -11002,7 +13343,7 @@ function handle_share_button(model, post_id, text4) {
       new LoggedIn(new LoggedInModel((() => {
         let _record = model$1.shared_state;
         return new SharedState(_record.profile, new Some(post_id), _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
-      })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+      })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
       from2((_capture) => {
         return copy_link(_capture, text4);
       })
@@ -11021,7 +13362,15 @@ function handle_share_button(model, post_id, text4) {
   }
 }
 function set_user(model, user) {
-  return new LoggedIn(new LoggedInModel(model.shared_state, Option$None$const, List$Empty$const, List$Empty$const, List$Empty$const, pagination_from_total(model.shared_state.current_page, default_page_size, 0), new Some(user), false, Option$None$const, List$Empty$const, List$Empty$const, List$Empty$const, empty_user_search(), empty_user_search()));
+  return new LoggedIn(new LoggedInModel(model.shared_state, Option$None$const, List$Empty$const, List$Empty$const, List$Empty$const, pagination_from_total(model.shared_state.current_page, default_page_size, 0), new Some(user), false, Option$None$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, List$Empty$const, pagination_from_total(model.shared_state.current_page, default_page_size, 0), List$Empty$const, empty_user_search(), empty_user_search(), false, List$Empty$const, (() => {
+    let $ = model.shared_state.current_route;
+    if ($ instanceof Messages) {
+      let conv_id = $.conversation_id;
+      return conv_id;
+    } else {
+      return Option$None$const;
+    }
+  })(), List$Empty$const, false, false, "", false, Option$None$const, Option$None$const, "", false, Option$None$const));
 }
 function fetch_reported_users() {
   let url = "/v1/me/reports";
@@ -11031,7 +13380,14 @@ function fetch_reported_users() {
   let handler = expect_json(decoder, (var0) => {
     return new ServerReturnedReportedUsers(var0);
   });
-  return get3(url, handler);
+  return get4(url, handler);
+}
+function fetch_bookmarked_post_ids() {
+  let url = "/v1/me/bookmarks/ids";
+  let handler = expect_json(bookmarked_post_ids_decoder(), (var0) => {
+    return new ServerReturnedBookmarkedPostIds(var0);
+  });
+  return get4(url, handler);
 }
 function delete_post(id2) {
   let url = "/v1/posts/" + id2;
@@ -11048,9 +13404,66 @@ function handle_delete_post(model, id2) {
       return [new LoggedIn(model$1), none2()];
     } else {
       return [
-        new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, prepend2(model$1.deleting_posts, id2), model$1.reports, model$1.navbar_search, model$1.following_search)),
+        new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, prepend2(model$1.deleting_posts, id2), model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
         delete_post(id2)
       ];
+    }
+  } else {
+    return [model, none2()];
+  }
+}
+function bookmark_post(post_id) {
+  let url = "/v1/posts/" + to_string(post_id) + "/bookmark";
+  let handler = expect_ok_response((_capture) => {
+    return new ServerBookmarkedPost(post_id, _capture);
+  });
+  return post(url, null$(), handler);
+}
+function unbookmark_post(post_id) {
+  let url = "/v1/posts/" + to_string(post_id) + "/bookmark";
+  let handler = expect_ok_response((_capture) => {
+    return new ServerUnbookmarkedPost(post_id, _capture);
+  });
+  return delete$2(url, null$(), handler);
+}
+function handle_bookmark_toggle(model, post_id) {
+  if (model instanceof LoggedIn) {
+    let logged_in = model[0];
+    let $ = contains(logged_in.pending_bookmarks, post_id);
+    if ($) {
+      return [new LoggedIn(logged_in), none2()];
+    } else {
+      let is_bookmarked = contains(logged_in.bookmarked_post_ids, post_id);
+      let next_pending = prepend2(logged_in.pending_bookmarks, post_id);
+      if (is_bookmarked) {
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, filter(logged_in.bookmarked_post_ids, (id2) => {
+            return id2 !== post_id;
+          }), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          unbookmark_post(post_id)
+        ];
+      } else {
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, prepend2(logged_in.bookmarked_post_ids, post_id), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          bookmark_post(post_id)
+        ];
+      }
+    }
+  } else {
+    return [model, none2()];
+  }
+}
+function handle_open_dm_modal(model, post2) {
+  if (model instanceof LoggedIn) {
+    let logged_in = model[0];
+    let $ = logged_in.current_user;
+    if ($ instanceof Some && $[0].mod_action instanceof None) {
+      return [
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, new Some(post2), "", false, Option$None$const)),
+        none2()
+      ];
+    } else {
+      return [model, none2()];
     }
   } else {
     return [model, none2()];
@@ -11072,7 +13485,7 @@ function follow_user_from_search(username) {
 }
 function schedule_search_debounce(target3, request_id, query) {
   return from2((dispatch2) => {
-    return delay(250, () => {
+    return delay2(250, () => {
       return dispatch2(new UserSearchDebounceElapsed(target3, request_id, query));
     });
   });
@@ -11154,7 +13567,7 @@ function set_route(model, route) {
     return new LoggedIn(new LoggedInModel((() => {
       let _record = model$1.shared_state;
       return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
-    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search));
+    })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error));
   } else {
     let model$1 = model[0];
     return new Public(new PublicModel((() => {
@@ -11164,7 +13577,7 @@ function set_route(model, route) {
   }
 }
 function empty_state() {
-  let empty_shared_state = new SharedState(Option$None$const, Option$None$const, List$Empty$const, Route$Login$const, 1, false, init2(Route$Login$const), Option$None$const);
+  let empty_shared_state = new SharedState(Option$None$const, Option$None$const, List$Empty$const, Route$Login$const, 1, false, init3(Route$Login$const), Option$None$const);
   return new Public(new PublicModel(empty_shared_state, Option$None$const));
 }
 function update_create_post_page(model, updater) {
@@ -11176,7 +13589,7 @@ function update_create_post_page(model, updater) {
       let page = $[0];
       _block = page;
     } else {
-      _block = init();
+      _block = init2();
     }
     let current_page = _block;
     let $1 = updater(current_page);
@@ -11186,7 +13599,7 @@ function update_create_post_page(model, updater) {
       new LoggedIn(new LoggedInModel((() => {
         let _record = logged_in.shared_state;
         return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, new CreatePost2(next_page), _record.error);
-      })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, logged_in.navbar_search, logged_in.following_search)),
+      })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
       eff
     ];
   } else {
@@ -11201,7 +13614,7 @@ function logout() {
   let body2 = null$();
   return delete$2(url, body2, handler);
 }
-function update2(model, message2) {
+function update3(model, message2) {
   if (message2 instanceof NavbarMessage) {
     let message$1 = message2[0];
     if (message$1 instanceof UserClickedLogin) {
@@ -11214,8 +13627,8 @@ function update2(model, message2) {
         return [
           new LoggedIn(new LoggedInModel((() => {
             let _record = logged_in.shared_state;
-            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$CreatePost$const, _record.current_page, _record.loading_posts, new CreatePost2(init()), _record.error);
-          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, logged_in.navbar_search, logged_in.following_search)),
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$CreatePost$const, _record.current_page, _record.loading_posts, new CreatePost2(init2()), _record.error);
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
           none2()
         ];
       } else {
@@ -11233,7 +13646,7 @@ function update2(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, Option$None$const, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, Option$None$const, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           none2()
         ];
       } else {
@@ -11246,7 +13659,7 @@ function update2(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, false, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, false, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             report_user(report.reportee, report.reason)
           ];
         } else {
@@ -11263,9 +13676,56 @@ function update2(model, message2) {
         }
       }
     }
+  } else if (message2 instanceof DmModalMessage) {
+    let msg = message2[0];
+    if (model instanceof LoggedIn) {
+      let logged_in = model[0];
+      if (msg instanceof UserTypedDmDraft) {
+        let value3 = msg[0];
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, value3, logged_in.dm_modal_sending, Option$None$const)),
+          none2()
+        ];
+      } else if (msg instanceof UserClickedCancelDm) {
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, Option$None$const, "", false, Option$None$const)),
+          none2()
+        ];
+      } else {
+        let $ = logged_in.dm_modal_post;
+        let $1 = logged_in.ws_connected;
+        if ($ instanceof Some) {
+          if ($1) {
+            let post2 = $[0];
+            let trimmed = trim(logged_in.dm_modal_draft);
+            if (trimmed === "") {
+              return [
+                new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, new Some("Message cannot be empty."))),
+                none2()
+              ];
+            } else {
+              let body2 = trimmed;
+              return [
+                new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, true, Option$None$const)),
+                send_ws_event(new SendMessage(post2.author_id, body2, new Some(post2.id)))
+              ];
+            }
+          } else {
+            return [
+              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, new Some("Messaging connection is not ready. Please try again."))),
+              none2()
+            ];
+          }
+        } else {
+          return [new LoggedIn(logged_in), none2()];
+        }
+      }
+    } else {
+      return [model, none2()];
+    }
   } else if (message2 instanceof HomeMessage) {
     let msg = message2[0];
-    if (msg instanceof PostActionMessage) {
+    if (msg instanceof PostActionMessage2) {
       let $ = msg[0];
       if ($ instanceof UserClickedShareButton) {
         let post_id = $.post_id;
@@ -11276,7 +13736,7 @@ function update2(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             (() => {
               let _pipe = repost(post2);
               return map8(_pipe, (var0) => {
@@ -11287,12 +13747,18 @@ function update2(model, message2) {
         } else {
           return [model, none2()];
         }
+      } else if ($ instanceof UserClickedMessageButton) {
+        let post2 = $.post;
+        return handle_open_dm_modal(model, post2);
+      } else if ($ instanceof UserClickedBookmarkButton) {
+        let post_id = $.post_id;
+        return handle_bookmark_toggle(model, post_id);
       } else if ($ instanceof UserClickedReportButton) {
         let username = $.username;
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             none2()
           ];
         } else {
@@ -11313,7 +13779,7 @@ function update2(model, message2) {
           new LoggedIn(new LoggedInModel((() => {
             let _record = logged_in.shared_state;
             return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
-          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, logged_in.navbar_search, logged_in.following_search)),
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
           fetch_posts(next_page)
         ];
       } else {
@@ -11348,7 +13814,7 @@ function update2(model, message2) {
           return [
             new Public(new PublicModel((() => {
               let _record = model$1.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, new Login3(new Model4(form2, Option$None$const)), _record.error);
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, new Login3(new Model6(form2, Option$None$const)), _record.error);
             })(), model$1.token)),
             none2()
           ];
@@ -11369,7 +13835,7 @@ function update2(model, message2) {
               let _pipe$1 = set_route(_pipe, Route$Home$const);
               return set_loading_posts(_pipe$1, true);
             })(),
-            fetch_posts(1)
+            batch(prepend(fetch_posts(1), prepend(fetch_bookmarked_post_ids(), prepend(fetch_conversations(), List$Empty$const))))
           ];
         }
       } else {
@@ -11381,7 +13847,7 @@ function update2(model, message2) {
           return [
             new Public(new PublicModel((() => {
               let _record = model$1.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Login$const, _record.current_page, _record.loading_posts, new Login3(new Model4(login_form(), new Some(rsvp_error_to_string(err)))), _record.error);
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Login$const, _record.current_page, _record.loading_posts, new Login3(new Model6(login_form(), new Some(rsvp_error_to_string(err)))), _record.error);
             })(), model$1.token)),
             none2()
           ];
@@ -11437,7 +13903,7 @@ function update2(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           (() => {
             let _pipe = repost(post2);
             return map8(_pipe, (var0) => {
@@ -11462,7 +13928,7 @@ function update2(model, message2) {
               } else {
                 return model$1.reposted_posts;
               }
-            })(), model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+            })(), model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             none2()
           ];
         } else {
@@ -11492,8 +13958,8 @@ function update2(model, message2) {
           return [
             new LoggedIn(new LoggedInModel((() => {
               let _record = logged_in.shared_state;
-              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Home$const, 1, true, new CreatePost2(init()), _record.error);
-            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, logged_in.navbar_search, logged_in.following_search)),
+              return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, Route$Home$const, 1, true, new CreatePost2(init2()), _record.error);
+            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
             fetch_posts(1)
           ];
         } else {
@@ -11662,7 +14128,7 @@ function update2(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, prepend2(model$1.followed_users, username), model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, prepend2(model$1.followed_users, username), model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           (() => {
             let _pipe = follow_user(username);
             return map8(_pipe, (var0) => {
@@ -11684,7 +14150,7 @@ function update2(model, message2) {
           });
         })()
       ];
-    } else if (msg instanceof UserClickedPage3) {
+    } else if (msg instanceof UserClickedPage4) {
       let page = msg[0];
       let next_page = max(page, 1);
       if (model instanceof LoggedIn) {
@@ -11698,7 +14164,7 @@ function update2(model, message2) {
             new LoggedIn(new LoggedInModel((() => {
               let _record = logged_in.shared_state;
               return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
-            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, logged_in.navbar_search, logged_in.following_search)),
+            })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
             fetch_profile(username, next_page)
           ];
         } else {
@@ -11722,7 +14188,7 @@ function update2(model, message2) {
           return [model, none2()];
         }
       }
-    } else if (msg instanceof PostActionMessage3) {
+    } else if (msg instanceof PostActionMessage4) {
       let msg$1 = msg[0];
       if (msg$1 instanceof UserClickedShareButton) {
         let post_id = msg$1.post_id;
@@ -11733,7 +14199,7 @@ function update2(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             (() => {
               let _pipe = repost(post2);
               return map8(_pipe, (var0) => {
@@ -11744,12 +14210,18 @@ function update2(model, message2) {
         } else {
           return [model, none2()];
         }
+      } else if (msg$1 instanceof UserClickedMessageButton) {
+        let post2 = msg$1.post;
+        return handle_open_dm_modal(model, post2);
+      } else if (msg$1 instanceof UserClickedBookmarkButton) {
+        let post_id = msg$1.post_id;
+        return handle_bookmark_toggle(model, post_id);
       } else if (msg$1 instanceof UserClickedReportButton) {
         let username = msg$1.username;
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             none2()
           ];
         } else {
@@ -11835,7 +14307,7 @@ function update2(model, message2) {
             });
             return new LoggedInModel(_record.shared_state, _record.pending_repost, _record.reposted_posts, filter(model$1.followed_users, (user) => {
               return user !== username;
-            }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.reports, _record.navbar_search, _record.following_search);
+            }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error);
           })()),
           (() => {
             let _pipe = unfollow_user(username);
@@ -11854,7 +14326,7 @@ function update2(model, message2) {
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             none2()
           ];
         } else {
@@ -11876,7 +14348,7 @@ function update2(model, message2) {
     }
   } else if (message2 instanceof ProfileMessage) {
     let msg = message2[0];
-    if (msg instanceof PostActionMessage2) {
+    if (msg instanceof PostActionMessage3) {
       let msg$1 = msg[0];
       if (msg$1 instanceof UserClickedShareButton) {
         let post_id = msg$1.post_id;
@@ -11884,13 +14356,19 @@ function update2(model, message2) {
         return handle_share_button(model, post_id, text4);
       } else if (msg$1 instanceof UserClickedRepostButton) {
         return [model, none2()];
+      } else if (msg$1 instanceof UserClickedMessageButton) {
+        let post2 = msg$1.post;
+        return handle_open_dm_modal(model, post2);
+      } else if (msg$1 instanceof UserClickedBookmarkButton) {
+        let post_id = msg$1.post_id;
+        return handle_bookmark_toggle(model, post_id);
       } else if (msg$1 instanceof UserClickedReportButton) {
         return [model, none2()];
       } else {
         let id2 = msg$1.id;
         return handle_delete_post(model, id2);
       }
-    } else if (msg instanceof UserClickedPage2) {
+    } else if (msg instanceof UserClickedPage3) {
       let page = msg[0];
       if (model instanceof LoggedIn) {
         let logged_in = model[0];
@@ -11901,7 +14379,7 @@ function update2(model, message2) {
           new LoggedIn(new LoggedInModel((() => {
             let _record = logged_in.shared_state;
             return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
-          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.reports, logged_in.navbar_search, logged_in.following_search)),
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
           (() => {
             let _pipe = fetch_auth_user_profile(next_page);
             return map8(_pipe, (var0) => {
@@ -11922,7 +14400,7 @@ function update2(model, message2) {
             new LoggedIn(new LoggedInModel((() => {
               let _record = model$1.shared_state;
               return new SharedState(new Some(profile), _record.pending_share, _record.shared_posts, _record.current_route, profile.pagination.page, false, _record.page_model, _record.error);
-            })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+            })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             none2()
           ];
         } else {
@@ -11942,6 +14420,69 @@ function update2(model, message2) {
         }
       }
     }
+  } else if (message2 instanceof BookmarksMessage) {
+    let msg = message2[0];
+    if (msg instanceof PostActionMessage) {
+      let $ = msg[0];
+      if ($ instanceof UserClickedShareButton) {
+        let post_id = $.post_id;
+        let text4 = $.text;
+        return handle_share_button(model, post_id, text4);
+      } else if ($ instanceof UserClickedRepostButton) {
+        let post2 = $.post;
+        if (model instanceof LoggedIn) {
+          let model$1 = model[0];
+          return [
+            new LoggedIn(new LoggedInModel(model$1.shared_state, new Some(to_string(post2.id)), model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            (() => {
+              let _pipe = repost(post2);
+              return map8(_pipe, (var0) => {
+                return new CreatePostMessage(var0);
+              });
+            })()
+          ];
+        } else {
+          return [model, none2()];
+        }
+      } else if ($ instanceof UserClickedMessageButton) {
+        let post2 = $.post;
+        return handle_open_dm_modal(model, post2);
+      } else if ($ instanceof UserClickedBookmarkButton) {
+        let post_id = $.post_id;
+        return handle_bookmark_toggle(model, post_id);
+      } else if ($ instanceof UserClickedReportButton) {
+        let username = $.username;
+        if (model instanceof LoggedIn) {
+          let model$1 = model[0];
+          return [
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, true, new Some(username), model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
+            none2()
+          ];
+        } else {
+          return [model, none2()];
+        }
+      } else {
+        let id2 = $.id;
+        return handle_delete_post(model, id2);
+      }
+    } else {
+      let page = msg[0];
+      if (model instanceof LoggedIn) {
+        let logged_in = model[0];
+        let next_page = max(page, 1);
+        update_page_query(next_page);
+        scroll_to_top();
+        return [
+          new LoggedIn(new LoggedInModel((() => {
+            let _record = logged_in.shared_state;
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, next_page, true, _record.page_model, _record.error);
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          fetch_bookmarks(next_page)
+        ];
+      } else {
+        return [model, none2()];
+      }
+    }
   } else if (message2 instanceof ReportPageMessage) {
     let msg = message2[0];
     if (msg instanceof UserClickedMuteButton) {
@@ -11951,7 +14492,7 @@ function update2(model, message2) {
         return [
           new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, filter(model$1.reported_users, (user) => {
             return user !== username;
-          }), model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          }), model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           (() => {
             let _pipe = mute_user(username);
             return map8(_pipe, (var0) => {
@@ -11969,7 +14510,7 @@ function update2(model, message2) {
         return [
           new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, filter(model$1.reported_users, (user) => {
             return user !== username;
-          }), model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          }), model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           (() => {
             let _pipe = ban_user(username);
             return map8(_pipe, (var0) => {
@@ -11999,11 +14540,11 @@ function update2(model, message2) {
       let res = msg[0];
       if (res instanceof Ok2) {
         let reports = res[0];
-        echo2(reports, undefined, "src/client.gleam", 1546);
+        echo2(reports, undefined, "src/client.gleam", 2044);
         if (model instanceof LoggedIn) {
           let model$1 = model[0];
           return [
-            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, reports, model$1.navbar_search, model$1.following_search)),
+            new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
             none2()
           ];
         } else {
@@ -12062,6 +14603,188 @@ function update2(model, message2) {
         return [set_error(model, rsvp_error_to_string(err)), none2()];
       }
     }
+  } else if (message2 instanceof MessagesPageMessage) {
+    let msg = message2[0];
+    if (model instanceof LoggedIn) {
+      let logged_in = model[0];
+      if (msg instanceof UserSelectedConversation) {
+        let conversation_id = msg[0];
+        let next_conversations = map2(logged_in.conversations, (conv) => {
+          let $2 = conv.id === conversation_id;
+          if ($2) {
+            return new ConversationSummary(conv.id, conv.other_user_id, conv.other_username, conv.last_message, 0, conv.updated_at);
+          } else {
+            return conv;
+          }
+        });
+        let _block;
+        let $ = logged_in.ws_connected;
+        if ($) {
+          _block = send_ws_event(new MarkConversationRead(conversation_id));
+        } else {
+          _block = mark_conversation_read_http(conversation_id);
+        }
+        let read_effect = _block;
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, next_conversations, new Some(conversation_id), List$Empty$const, logged_in.loading_conversations, true, logged_in.chat_draft, logged_in.sending_chat, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          batch(prepend(fetch_conversation_messages(conversation_id), prepend(read_effect, List$Empty$const)))
+        ];
+      } else if (msg instanceof UserTypedMessage) {
+        let value3 = msg[0];
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, value3, logged_in.sending_chat, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          none2()
+        ];
+      } else {
+        let $ = logged_in.active_conversation_id;
+        let $1 = logged_in.ws_connected;
+        if ($ instanceof Some) {
+          if ($1) {
+            let active_id = $[0];
+            let active_conv = find(logged_in.conversations, (c) => {
+              return c.id === active_id;
+            });
+            let trimmed = trim(logged_in.chat_draft);
+            if (active_conv instanceof Ok2) {
+              let body2 = trimmed;
+              if (body2 !== "") {
+                let conv = active_conv[0];
+                return [
+                  new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, true, Option$None$const, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+                  send_ws_event(new SendMessage(conv.other_user_id, body2, Option$None$const))
+                ];
+              } else {
+                return [new LoggedIn(logged_in), none2()];
+              }
+            } else {
+              return [new LoggedIn(logged_in), none2()];
+            }
+          } else {
+            return [
+              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, new Some("Messaging connection is not ready. Reconnecting..."), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+              none2()
+            ];
+          }
+        } else if (!$1) {
+          return [
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, new Some("Messaging connection is not ready. Reconnecting..."), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            none2()
+          ];
+        } else {
+          return [new LoggedIn(logged_in), none2()];
+        }
+      }
+    } else {
+      return [model, none2()];
+    }
+  } else if (message2 instanceof WsOpened) {
+    if (model instanceof LoggedIn) {
+      let logged_in = model[0];
+      return [
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, true, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+        fetch_conversations()
+      ];
+    } else {
+      return [model, none2()];
+    }
+  } else if (message2 instanceof WsReceived) {
+    let frame = message2[0];
+    if (model instanceof LoggedIn && frame instanceof TextFrame) {
+      let logged_in = model[0];
+      let raw = frame.data;
+      return handle_ws_server_text(logged_in, raw);
+    } else {
+      return [model, none2()];
+    }
+  } else if (message2 instanceof WsErrored) {
+    if (model instanceof LoggedIn) {
+      let logged_in = model[0];
+      return [
+        new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, false, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+        none2()
+      ];
+    } else {
+      return [model, none2()];
+    }
+  } else if (message2 instanceof ServerReturnedConversations) {
+    let res = message2[0];
+    if (model instanceof LoggedIn) {
+      let logged_in = model[0];
+      if (res instanceof Ok2) {
+        let conversations = res[0];
+        let _block;
+        let $ = logged_in.active_conversation_id;
+        let $1 = logged_in.shared_state.current_route;
+        if ($ instanceof Some) {
+          _block = $;
+        } else if (conversations instanceof Empty) {
+          _block = Option$None$const;
+        } else if ($1 instanceof Messages) {
+          let first = conversations.head;
+          _block = new Some(first.id);
+        } else {
+          _block = Option$None$const;
+        }
+        let next_active = _block;
+        let _block$1;
+        let $2 = logged_in.active_conversation_id;
+        let $3 = logged_in.shared_state.current_route;
+        if ($2 instanceof None && next_active instanceof Some && $3 instanceof Messages) {
+          let conv_id = next_active[0];
+          _block$1 = batch(prepend(fetch_conversation_messages(conv_id), prepend(mark_conversation_read_http(conv_id), List$Empty$const)));
+        } else {
+          _block$1 = none2();
+        }
+        let load_effect = _block$1;
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, conversations, next_active, logged_in.active_messages, false, (() => {
+            let $4 = logged_in.active_conversation_id;
+            let $5 = logged_in.shared_state.current_route;
+            if ($4 instanceof None && next_active instanceof Some && $5 instanceof Messages) {
+              return true;
+            } else {
+              return logged_in.loading_messages;
+            }
+          })(), logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          load_effect
+        ];
+      } else {
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, false, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          none2()
+        ];
+      }
+    } else {
+      return [model, none2()];
+    }
+  } else if (message2 instanceof ServerReturnedConversationMessages) {
+    let conversation_id = message2.conversation_id;
+    let res = message2.res;
+    if (model instanceof LoggedIn) {
+      let logged_in = model[0];
+      let $ = isEqual(logged_in.active_conversation_id, new Some(conversation_id));
+      if ($) {
+        if (res instanceof Ok2) {
+          let msgs = res[0];
+          return [
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, msgs, logged_in.loading_conversations, false, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            none2()
+          ];
+        } else {
+          let err = res[0];
+          return [
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, false, logged_in.chat_draft, logged_in.sending_chat, new Some(rsvp_error_to_string(err)), logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            none2()
+          ];
+        }
+      } else {
+        return [new LoggedIn(logged_in), none2()];
+      }
+    } else {
+      return [model, none2()];
+    }
+  } else if (message2 instanceof ServerMarkedConversationRead) {
+    return [model, none2()];
   } else if (message2 instanceof UserClickedShareButton2) {
     let post_id = message2.post_id;
     let text4 = message2.text;
@@ -12083,7 +14806,7 @@ function update2(model, message2) {
                 return model$1.shared_state.shared_posts;
               }
             })(), _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
-          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           none2()
         ];
       } else {
@@ -12111,7 +14834,7 @@ function update2(model, message2) {
           new LoggedIn(new LoggedInModel((() => {
             let _record = model$1.shared_state;
             return new SharedState(_record.profile, Option$None$const, _record.shared_posts, _record.current_route, _record.current_page, _record.loading_posts, _record.page_model, _record.error);
-          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           none2()
         ];
       } else {
@@ -12149,7 +14872,7 @@ function update2(model, message2) {
               let _pipe$1 = set_route(_pipe, Route$Home$const);
               return set_loading_posts(_pipe$1, true);
             })(),
-            batch(prepend(fetch_posts(model$1.shared_state.current_page), prepend(fetch_reported_users(), List$Empty$const)))
+            batch(prepend(fetch_posts(model$1.shared_state.current_page), prepend(fetch_bookmarked_post_ids(), prepend(fetch_reported_users(), prepend(fetch_conversations(), List$Empty$const)))))
           ];
         } else if ($ instanceof Login) {
           return [
@@ -12158,7 +14881,7 @@ function update2(model, message2) {
               let _pipe$1 = set_route(_pipe, Route$Home$const);
               return set_loading_posts(_pipe$1, true);
             })(),
-            batch(prepend(fetch_posts(model$1.shared_state.current_page), prepend(fetch_reported_users(), List$Empty$const)))
+            batch(prepend(fetch_posts(model$1.shared_state.current_page), prepend(fetch_bookmarked_post_ids(), prepend(fetch_reported_users(), prepend(fetch_conversations(), List$Empty$const)))))
           ];
         } else if ($ instanceof Following) {
           return [
@@ -12166,12 +14889,12 @@ function update2(model, message2) {
               let _pipe = set_user(model$1, user);
               return set_route(_pipe, Route$Following$const);
             })(),
-            (() => {
+            batch(prepend((() => {
               let _pipe = fetch_followed_users();
               return map8(_pipe, (var0) => {
                 return new FollowingMessage(var0);
               });
-            })()
+            })(), prepend(fetch_conversations(), List$Empty$const)))
           ];
         } else if ($ instanceof Profile) {
           return [
@@ -12180,12 +14903,21 @@ function update2(model, message2) {
               let _pipe$1 = set_route(_pipe, Route$Profile$const);
               return set_loading_posts(_pipe$1, true);
             })(),
-            (() => {
+            batch(prepend((() => {
               let _pipe = fetch_auth_user_profile(model$1.shared_state.current_page);
               return map8(_pipe, (var0) => {
                 return new ProfileMessage(var0);
               });
-            })()
+            })(), prepend(fetch_bookmarked_post_ids(), prepend(fetch_conversations(), List$Empty$const))))
+          ];
+        } else if ($ instanceof Bookmarks) {
+          return [
+            (() => {
+              let _pipe = set_user(model$1, user);
+              let _pipe$1 = set_route(_pipe, Route$Bookmarks$const);
+              return set_loading_posts(_pipe$1, true);
+            })(),
+            batch(prepend(fetch_bookmarks(model$1.shared_state.current_page), prepend(fetch_bookmarked_post_ids(), prepend(fetch_reported_users(), prepend(fetch_conversations(), List$Empty$const)))))
           ];
         } else if ($ instanceof Report2) {
           return [
@@ -12193,15 +14925,35 @@ function update2(model, message2) {
               let _pipe = set_user(model$1, user);
               return set_route(_pipe, Route$Report$const);
             })(),
-            (() => {
+            batch(prepend((() => {
               let _pipe = fetch_pending_reports();
               return map8(_pipe, (var0) => {
                 return new ReportPageMessage(var0);
               });
-            })()
+            })(), prepend(fetch_conversations(), List$Empty$const)))
           ];
+        } else if ($ instanceof Messages) {
+          let maybe_conv_id = $.conversation_id;
+          let base = set_user(model$1, user);
+          let _block;
+          if (base instanceof LoggedIn) {
+            let logged_in = base[0];
+            _block = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, true, is_some(maybe_conv_id), logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error));
+          } else {
+            _block = base;
+          }
+          let next_model = _block;
+          let _block$1;
+          if (maybe_conv_id instanceof Some) {
+            let conv_id = maybe_conv_id[0];
+            _block$1 = prepend(fetch_conversations(), prepend(fetch_conversation_messages(conv_id), prepend(mark_conversation_read_http(conv_id), List$Empty$const)));
+          } else {
+            _block$1 = prepend(fetch_conversations(), List$Empty$const);
+          }
+          let effects = _block$1;
+          return [next_model, batch(effects)];
         } else {
-          return [set_user(model$1, user), none2()];
+          return [set_user(model$1, user), fetch_conversations()];
         }
       }
     } else {
@@ -12234,10 +14986,10 @@ function update2(model, message2) {
               let _pipe = set_user(model$1, user);
               return set_loading_posts(_pipe, true);
             })(),
-            batch(prepend(fetch_profile(username, model$1.shared_state.current_page), prepend(fetch_reported_users(), List$Empty$const)))
+            batch(prepend(fetch_profile(username, model$1.shared_state.current_page), prepend(fetch_bookmarked_post_ids(), prepend(fetch_reported_users(), prepend(fetch_conversations(), List$Empty$const)))))
           ];
         } else {
-          return [set_user(model$1, user), none2()];
+          return [set_user(model$1, user), fetch_conversations()];
         }
       }
     } else {
@@ -12246,7 +14998,7 @@ function update2(model, message2) {
         let model$1 = model[0];
         return [
           (() => {
-            let _pipe = new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, Option$None$const, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search));
+            let _pipe = new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, Option$None$const, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error));
             return set_error(_pipe, rsvp_error_to_string(err));
           })(),
           none2()
@@ -12265,7 +15017,7 @@ function update2(model, message2) {
           new LoggedIn(new LoggedInModel((() => {
             let _record = model$1.shared_state;
             return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, paginated.pagination.page, false, _record.page_model, _record.error);
-          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, paginated.posts, paginated.pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, paginated.posts, paginated.pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           none2()
         ];
       } else {
@@ -12294,7 +15046,7 @@ function update2(model, message2) {
           new LoggedIn(new LoggedInModel((() => {
             let _record = model$1.shared_state;
             return new SharedState(new Some(profile), _record.pending_share, _record.shared_posts, _record.current_route, profile.pagination.page, false, _record.page_model, _record.error);
-          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          })(), model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           none2()
         ];
       } else {
@@ -12332,7 +15084,7 @@ function update2(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, Option$None$const, model$1.reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, Option$None$const, model$1.reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           none2()
         ];
       } else {
@@ -12353,7 +15105,7 @@ function update2(model, message2) {
       if (model instanceof LoggedIn) {
         let model$1 = model[0];
         return [
-          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, reported_users, model$1.deleting_posts, model$1.reports, model$1.navbar_search, model$1.following_search)),
+          new LoggedIn(new LoggedInModel(model$1.shared_state, model$1.pending_repost, model$1.reposted_posts, model$1.followed_users, model$1.posts, model$1.home_pagination, model$1.current_user, model$1.show_report_modal, model$1.pending_report, reported_users, model$1.deleting_posts, model$1.bookmarked_post_ids, model$1.pending_bookmarks, model$1.bookmarks, model$1.bookmarks_pagination, model$1.reports, model$1.navbar_search, model$1.following_search, model$1.ws_connected, model$1.conversations, model$1.active_conversation_id, model$1.active_messages, model$1.loading_conversations, model$1.loading_messages, model$1.chat_draft, model$1.sending_chat, model$1.dm_error, model$1.dm_modal_post, model$1.dm_modal_draft, model$1.dm_modal_sending, model$1.dm_modal_error)),
           none2()
         ];
       } else {
@@ -12363,6 +15115,140 @@ function update2(model, message2) {
       let err = res[0];
       return [set_error(model, rsvp_error_to_string(err)), none2()];
     }
+  } else if (message2 instanceof ServerReturnedBookmarkedPostIds) {
+    let res = message2[0];
+    if (res instanceof Ok2) {
+      let bookmarked_post_ids = res[0];
+      if (model instanceof LoggedIn) {
+        let logged_in = model[0];
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, bookmarked_post_ids, logged_in.pending_bookmarks, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          none2()
+        ];
+      } else {
+        return [model, none2()];
+      }
+    } else {
+      let err = res[0];
+      return [set_error(model, rsvp_error_to_string(err)), none2()];
+    }
+  } else if (message2 instanceof ServerReturnedBookmarks) {
+    let res = message2[0];
+    if (res instanceof Ok2) {
+      let paginated = res[0];
+      if (model instanceof LoggedIn) {
+        let logged_in = model[0];
+        return [
+          new LoggedIn(new LoggedInModel((() => {
+            let _record = logged_in.shared_state;
+            return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, paginated.pagination.page, false, _record.page_model, _record.error);
+          })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, logged_in.pending_bookmarks, paginated.bookmarks, paginated.pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          none2()
+        ];
+      } else {
+        return [model, none2()];
+      }
+    } else {
+      if (model instanceof LoggedIn) {
+        return [
+          (() => {
+            let _pipe = set_loading_posts(model, false);
+            return set_error(_pipe, "failed to get bookmarks");
+          })(),
+          none2()
+        ];
+      } else {
+        return [model, none2()];
+      }
+    }
+  } else if (message2 instanceof ServerBookmarkedPost) {
+    let post_id = message2.post_id;
+    let res = message2.res;
+    if (model instanceof LoggedIn) {
+      let logged_in = model[0];
+      let next_pending = filter(logged_in.pending_bookmarks, (id2) => {
+        return id2 !== post_id;
+      });
+      if (res instanceof Ok2) {
+        return [
+          new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+          none2()
+        ];
+      } else {
+        let err = res[0];
+        return [
+          (() => {
+            let _pipe = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, filter(logged_in.bookmarked_post_ids, (id2) => {
+              return id2 !== post_id;
+            }), next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error));
+            return set_error(_pipe, rsvp_error_to_string(err));
+          })(),
+          none2()
+        ];
+      }
+    } else {
+      return [model, none2()];
+    }
+  } else if (message2 instanceof ServerUnbookmarkedPost) {
+    let post_id = message2.post_id;
+    let res = message2.res;
+    if (model instanceof LoggedIn) {
+      let logged_in = model[0];
+      let next_pending = filter(logged_in.pending_bookmarks, (id2) => {
+        return id2 !== post_id;
+      });
+      if (res instanceof Ok2) {
+        let $ = logged_in.shared_state.current_route;
+        if ($ instanceof Bookmarks) {
+          let remaining = filter(logged_in.bookmarks, (b) => {
+            return b.post_id !== post_id;
+          });
+          let next_total = max(logged_in.bookmarks_pagination.total - 1, 0);
+          let next_pagination = pagination_from_total(logged_in.bookmarks_pagination.page, logged_in.bookmarks_pagination.limit, next_total);
+          let $1 = logged_in.bookmarks_pagination.page > 1;
+          if (remaining instanceof Empty && $1) {
+            let target_page = logged_in.bookmarks_pagination.page - 1;
+            update_page_query(target_page);
+            return [
+              new LoggedIn(new LoggedInModel((() => {
+                let _record = logged_in.shared_state;
+                return new SharedState(_record.profile, _record.pending_share, _record.shared_posts, _record.current_route, target_page, true, _record.page_model, _record.error);
+              })(), logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, List$Empty$const, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+              fetch_bookmarks(target_page)
+            ];
+          } else {
+            return [
+              new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, remaining, next_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+              none2()
+            ];
+          }
+        } else {
+          return [
+            new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, logged_in.bookmarked_post_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error)),
+            none2()
+          ];
+        }
+      } else {
+        let err = res[0];
+        let _block;
+        let $ = contains(logged_in.bookmarked_post_ids, post_id);
+        if ($) {
+          _block = logged_in.bookmarked_post_ids;
+        } else {
+          _block = prepend2(logged_in.bookmarked_post_ids, post_id);
+        }
+        let restored_ids = _block;
+        return [
+          (() => {
+            let _pipe = new LoggedIn(new LoggedInModel(logged_in.shared_state, logged_in.pending_repost, logged_in.reposted_posts, logged_in.followed_users, logged_in.posts, logged_in.home_pagination, logged_in.current_user, logged_in.show_report_modal, logged_in.pending_report, logged_in.reported_users, logged_in.deleting_posts, restored_ids, next_pending, logged_in.bookmarks, logged_in.bookmarks_pagination, logged_in.reports, logged_in.navbar_search, logged_in.following_search, logged_in.ws_connected, logged_in.conversations, logged_in.active_conversation_id, logged_in.active_messages, logged_in.loading_conversations, logged_in.loading_messages, logged_in.chat_draft, logged_in.sending_chat, logged_in.dm_error, logged_in.dm_modal_post, logged_in.dm_modal_draft, logged_in.dm_modal_sending, logged_in.dm_modal_error));
+            return set_error(_pipe, rsvp_error_to_string(err));
+          })(),
+          none2()
+        ];
+      }
+    } else {
+      return [model, none2()];
+    }
   } else if (message2 instanceof ServerDeletedPost) {
     let id2 = message2.id;
     let res = message2.res;
@@ -12371,7 +15257,17 @@ function update2(model, message2) {
       let model$12 = model[0];
       _block = new LoggedIn(new LoggedInModel(model$12.shared_state, model$12.pending_repost, model$12.reposted_posts, model$12.followed_users, model$12.posts, model$12.home_pagination, model$12.current_user, model$12.show_report_modal, model$12.pending_report, model$12.reported_users, filter(model$12.deleting_posts, (post_id) => {
         return post_id !== id2;
-      }), model$12.reports, model$12.navbar_search, model$12.following_search));
+      }), (() => {
+        let $ = parse_int(id2);
+        if ($ instanceof Ok2) {
+          let parsed_id = $[0];
+          return filter(model$12.bookmarked_post_ids, (post_id) => {
+            return post_id !== parsed_id;
+          });
+        } else {
+          return model$12.bookmarked_post_ids;
+        }
+      })(), model$12.pending_bookmarks, model$12.bookmarks, model$12.bookmarks_pagination, model$12.reports, model$12.navbar_search, model$12.following_search, model$12.ws_connected, model$12.conversations, model$12.active_conversation_id, model$12.active_messages, model$12.loading_conversations, model$12.loading_messages, model$12.chat_draft, model$12.sending_chat, model$12.dm_error, model$12.dm_modal_post, model$12.dm_modal_draft, model$12.dm_modal_sending, model$12.dm_modal_error));
     } else {
       _block = model;
     }
@@ -12436,6 +15332,20 @@ function update2(model, message2) {
                 return new ProfileMessage(var0);
               });
             })()
+          ];
+        } else if ($ instanceof Bookmarks) {
+          let _block$1;
+          let $1 = length2(logged_in.bookmarks) <= 1 && logged_in.bookmarks_pagination.page > 1;
+          if ($1) {
+            _block$1 = logged_in.bookmarks_pagination.page - 1;
+          } else {
+            _block$1 = logged_in.bookmarks_pagination.page;
+          }
+          let target_page = _block$1;
+          update_page_query(target_page);
+          return [
+            set_loading_posts(model$1, true),
+            fetch_bookmarks(target_page)
           ];
         } else {
           return [model$1, none2()];
@@ -12513,7 +15423,7 @@ function update2(model, message2) {
         let _record = map_both_searches(logged_in, (search3) => {
           return update_search_follow_state(search3, username, true);
         });
-        _block$1 = new LoggedInModel(_record.shared_state, _record.pending_repost, _record.reposted_posts, next_followed, _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.reports, _record.navbar_search, _record.following_search);
+        _block$1 = new LoggedInModel(_record.shared_state, _record.pending_repost, _record.reposted_posts, next_followed, _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error);
         let updated = _block$1;
         return [new LoggedIn(updated), refresh_after_follow_change(updated)];
       } else {
@@ -12542,7 +15452,7 @@ function update2(model, message2) {
         });
         _block = new LoggedInModel(_record.shared_state, _record.pending_repost, _record.reposted_posts, filter(logged_in.followed_users, (u) => {
           return u !== username;
-        }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.reports, _record.navbar_search, _record.following_search);
+        }), _record.posts, _record.home_pagination, _record.current_user, _record.show_report_modal, _record.pending_report, _record.reported_users, _record.deleting_posts, _record.bookmarked_post_ids, _record.pending_bookmarks, _record.bookmarks, _record.bookmarks_pagination, _record.reports, _record.navbar_search, _record.following_search, _record.ws_connected, _record.conversations, _record.active_conversation_id, _record.active_messages, _record.loading_conversations, _record.loading_messages, _record.chat_draft, _record.sending_chat, _record.dm_error, _record.dm_modal_post, _record.dm_modal_draft, _record.dm_modal_sending, _record.dm_modal_error);
         let updated = _block;
         return [new LoggedIn(updated), refresh_after_follow_change(updated)];
       } else {
@@ -12569,7 +15479,7 @@ function get_optional_auth_user() {
   let handler = expect_json(decoder, (var0) => {
     return new ServerReturnedOptionalAuthUser(var0);
   });
-  return get3(url, handler);
+  return get4(url, handler);
 }
 function get_auth_user() {
   let url = "/v1/me";
@@ -12579,9 +15489,9 @@ function get_auth_user() {
   let handler = expect_json(decoder, (var0) => {
     return new ServerReturnedAuthUser(var0);
   });
-  return get3(url, handler);
+  return get4(url, handler);
 }
-function init3(_) {
+function init4(_) {
   let initial_route = get_route();
   let initial_page = get_page();
   let _block;
@@ -12593,7 +15503,11 @@ function init3(_) {
     _block = get_auth_user();
   } else if (initial_route instanceof Profile) {
     _block = get_auth_user();
+  } else if (initial_route instanceof Bookmarks) {
+    _block = get_auth_user();
   } else if (initial_route instanceof Report2) {
+    _block = get_auth_user();
+  } else if (initial_route instanceof Messages) {
     _block = get_auth_user();
   } else {
     _block = get_optional_auth_user();
@@ -12607,14 +15521,14 @@ function init3(_) {
     _block$1 = Option$None$const;
   }
   let token = _block$1;
-  let model = new Public(new PublicModel(new SharedState(Option$None$const, Option$None$const, List$Empty$const, initial_route, initial_page, false, init2(initial_route), Option$None$const), token));
+  let model = new Public(new PublicModel(new SharedState(Option$None$const, Option$None$const, List$Empty$const, initial_route, initial_page, false, init3(initial_route), Option$None$const), token));
   return [model, route_effect];
 }
-function main() {
-  let app = application(init3, update2, view10);
+function main2() {
+  let app = application3(init4, update3, subscriptions, view13);
   let $ = start4(app, "#app", undefined);
   if (!($ instanceof Ok2)) {
-    throw makeError("let_assert", FILEPATH2, "client", 33, "main", "Pattern match failed, no pattern matched the value.", { value: $, start: 790, end: 839, pattern_start: 801, pattern_end: 806 });
+    throw makeError("let_assert", FILEPATH2, "client", 38, "main", "Pattern match failed, no pattern matched the value.", { value: $, start: 966, end: 1015, pattern_start: 977, pattern_end: 982 });
   }
   return;
 }
@@ -12654,15 +15568,15 @@ class Echo$Inspector2 {
       return false;
     }
   }
-  #float(float3) {
-    const string6 = float3.toString().replace("+", "");
+  #float(float4) {
+    const string6 = float4.toString().replace("+", "");
     if (string6.indexOf(".") >= 0) {
       return string6;
     } else {
       const index5 = string6.indexOf("e");
       if (index5 >= 0) {
         return string6.slice(0, index5) + ".0" + string6.slice(index5);
-      } else if (globalThis.Number.isInteger(float3)) {
+      } else if (globalThis.Number.isInteger(float4)) {
         return string6 + ".0";
       } else {
         return "//js(" + string6 + ")";
@@ -12731,10 +15645,10 @@ class Echo$Inspector2 {
     const head = name2 === "Object" ? "" : name2 + " ";
     return `//js(${head}{${body2}})`;
   }
-  #dict(map11) {
+  #dict(map13) {
     let body2 = "dict.from_list([";
     let first = true;
-    let key_value_pairs = fold(map11, [], (pairs, key2, value3) => {
+    let key_value_pairs = fold(map13, [], (pairs, key2, value3) => {
       pairs.push([key2, value3]);
       return pairs;
     });
@@ -12762,15 +15676,15 @@ class Echo$Inspector2 {
     let list_out = "[";
     let current = list4;
     while (current instanceof NonEmpty) {
-      let element4 = current.head;
+      let element5 = current.head;
       current = current.tail;
       if (list_out !== "[") {
         list_out += ", ";
       }
-      list_out += this.inspect(element4);
+      list_out += this.inspect(element5);
       if (char_out) {
-        if (globalThis.Number.isInteger(element4) && element4 >= 32 && element4 <= 126) {
-          char_out += globalThis.String.fromCharCode(element4);
+        if (globalThis.Number.isInteger(element5) && element5 >= 32 && element5 <= 126) {
+          char_out += globalThis.String.fromCharCode(element5);
         } else {
           char_out = null;
         }
@@ -12842,4 +15756,4 @@ class Echo$Inspector2 {
 }
 
 // .lustre/build/client.mjs
-main();
+main2();

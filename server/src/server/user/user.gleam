@@ -213,6 +213,45 @@ pub fn get_user_by_token(
   ))
 }
 
+pub fn validate_bio(
+  raw_bio: option.Option(String),
+) -> Result(option.Option(String), String) {
+  let trimmed =
+    raw_bio
+    |> option.unwrap("")
+    |> string.trim()
+
+  case trimmed {
+    "" -> Ok(option.None)
+    _ ->
+      case string.length(trimmed) <= shared.bio_max_length {
+        True -> Ok(option.Some(trimmed))
+        False ->
+          Error(
+            "bio must not be more than "
+            <> int.to_string(shared.bio_max_length)
+            <> " characters",
+          )
+      }
+  }
+}
+
+pub fn update_user_bio(
+  ctx: Context,
+  user_id: Int,
+  bio: option.Option(String),
+) -> Result(option.Option(String), UserError) {
+  let raw = option.unwrap(bio, "")
+  case sql.update_user_bio(ctx.db, raw, user_id) {
+    Ok(res) ->
+      case list.first(res.rows) {
+        Ok(row) -> Ok(row.bio)
+        Error(_) -> Error(UserNotFound(Username(int.to_string(user_id))))
+      }
+    Error(err) -> Error(QueryError(err))
+  }
+}
+
 pub fn get_user_profile(
   ctx: Context,
   username: String,
@@ -228,6 +267,7 @@ pub fn get_user_profile(
             shared.UserProfile(
               username:,
               id: row.id,
+              bio: row.bio,
               created_at: row.created_at,
               followees: row.followees,
               posts: case json.parse(row.posts, shared.user_posts_decoder()) {

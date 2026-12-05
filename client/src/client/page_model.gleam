@@ -89,6 +89,10 @@ pub fn init(route: route.Route) -> PageModel {
         ),
         current_user: None,
         loading: False,
+        editing_bio: False,
+        bio_draft: "",
+        saving_bio: False,
+        bio_error: None,
       ))
     route.Bookmarks ->
       Bookmarks(bookmarks.Model(

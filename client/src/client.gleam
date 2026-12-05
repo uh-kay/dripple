@@ -132,6 +132,10 @@ pub type LoggedInModel {
     dm_modal_draft: String,
     dm_modal_sending: Bool,
     dm_modal_error: option.Option(String),
+    editing_bio: Bool,
+    bio_draft: String,
+    saving_bio: Bool,
+    bio_error: option.Option(String),
   )
 }
 
@@ -379,6 +383,10 @@ fn set_user(model: PublicModel, user: shared.AuthUser) {
       dm_modal_draft: "",
       dm_modal_sending: False,
       dm_modal_error: None,
+      editing_bio: False,
+      bio_draft: "",
+      saving_bio: False,
+      bio_error: None,
     ),
   )
 }
@@ -1589,6 +1597,10 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                   LoggedIn(
                     LoggedInModel(
                       ..model,
+                      editing_bio: False,
+                      bio_draft: option.unwrap(profile.bio, ""),
+                      saving_bio: False,
+                      bio_error: None,
                       shared_state: SharedState(
                         ..model.shared_state,
                         profile: Some(profile),
@@ -1610,6 +1622,128 @@ fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
                 )
                 Public(_) -> #(model, effect.none())
               }
+          }
+        profile.UserClickedEditBio ->
+          case model {
+            LoggedIn(logged_in) -> {
+              let current_bio = case logged_in.shared_state.profile {
+                Some(user_profile) -> option.unwrap(user_profile.bio, "")
+                None -> ""
+              }
+              #(
+                LoggedIn(
+                  LoggedInModel(
+                    ..logged_in,
+                    editing_bio: True,
+                    bio_draft: current_bio,
+                    bio_error: None,
+                  ),
+                ),
+                effect.none(),
+              )
+            }
+            Public(_) -> #(model, effect.none())
+          }
+        profile.UserTypedBio(value) ->
+          case model {
+            LoggedIn(logged_in) -> #(
+              LoggedIn(
+                LoggedInModel(..logged_in, bio_draft: value, bio_error: None),
+              ),
+              effect.none(),
+            )
+            Public(_) -> #(model, effect.none())
+          }
+        profile.UserClickedCancelEditBio ->
+          case model {
+            LoggedIn(logged_in) -> #(
+              LoggedIn(
+                LoggedInModel(
+                  ..logged_in,
+                  editing_bio: False,
+                  bio_error: None,
+                ),
+              ),
+              effect.none(),
+            )
+            Public(_) -> #(model, effect.none())
+          }
+        profile.UserSubmittedBio ->
+          case model {
+            LoggedIn(logged_in) ->
+              case logged_in.saving_bio {
+                True -> #(LoggedIn(logged_in), effect.none())
+                False -> {
+                  let trimmed = string.trim(logged_in.bio_draft)
+                  case string.length(trimmed) > shared.bio_max_length {
+                    True -> #(
+                      LoggedIn(
+                        LoggedInModel(
+                          ..logged_in,
+                          bio_error: Some(
+                            "bio must not be more than "
+                            <> int.to_string(shared.bio_max_length)
+                            <> " characters",
+                          ),
+                        ),
+                      ),
+                      effect.none(),
+                    )
+                    False -> #(
+                      LoggedIn(
+                        LoggedInModel(
+                          ..logged_in,
+                          saving_bio: True,
+                          bio_error: None,
+                        ),
+                      ),
+                      profile.update_bio(trimmed)
+                        |> effect.map(ProfileMessage),
+                    )
+                  }
+                }
+              }
+            Public(_) -> #(model, effect.none())
+          }
+        profile.ServerUpdatedBio(res) ->
+          case model {
+            LoggedIn(logged_in) ->
+              case res {
+                Ok(updated_bio) -> {
+                  let next_profile = case logged_in.shared_state.profile {
+                    Some(user_profile) ->
+                      Some(shared.UserProfile(..user_profile, bio: updated_bio))
+                    None -> None
+                  }
+                  #(
+                    LoggedIn(
+                      LoggedInModel(
+                        ..logged_in,
+                        editing_bio: False,
+                        bio_draft: option.unwrap(updated_bio, ""),
+                        saving_bio: False,
+                        bio_error: None,
+                        shared_state: SharedState(
+                          ..logged_in.shared_state,
+                          profile: next_profile,
+                        ),
+                      ),
+                    ),
+                    effect.none(),
+                  )
+                }
+                Error(err) -> #(
+                  LoggedIn(
+                    LoggedInModel(
+                      ..logged_in,
+                      saving_bio: False,
+                      bio_error: Some(rsvp_error_to_string(err)),
+                    ),
+                  ),
+                  effect.none(),
+                )
+              }
+            Public(_) -> #(model, effect.none())
           }
         profile.UserClickedPage(page) ->
           case model {
@@ -2865,6 +2999,10 @@ fn view_logged_in(model: LoggedInModel) {
           ),
           current_user: model.current_user,
           loading: model.shared_state.loading_posts,
+          editing_bio: model.editing_bio,
+          bio_draft: model.bio_draft,
+          saving_bio: model.saving_bio,
+          bio_error: model.bio_error,
         )),
         ProfileMessage,
       )

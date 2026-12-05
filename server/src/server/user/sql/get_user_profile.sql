@@ -1,5 +1,6 @@
 SELECT
     u.id,
+    u.bio,
     u.created_at,
     COALESCE(f.follower_ids, '{}') AS followees,
     COALESCE(p.posts, '[]') AS posts,

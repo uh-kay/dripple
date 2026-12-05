@@ -23,6 +23,8 @@ pub const post_body_max_length = 5000
 
 pub const dm_body_max_length = 2000
 
+pub const bio_max_length = 300
+
 pub const post_image_max_bytes = 31_457_280
 
 pub const default_page_size = 20
@@ -374,6 +376,7 @@ pub type UserProfile {
   UserProfile(
     username: String,
     id: Int,
+    bio: option.Option(String),
     followees: List(Int),
     created_at: Int,
     posts: List(UserPost),
@@ -410,6 +413,7 @@ pub fn user_profile_to_json(user_profile: UserProfile) -> json.Json {
   let UserProfile(
     username:,
     id:,
+    bio:,
     followees:,
     created_at:,
     posts:,
@@ -418,11 +422,17 @@ pub fn user_profile_to_json(user_profile: UserProfile) -> json.Json {
   json.object([
     #("username", json.string(username)),
     #("id", json.int(id)),
+    #("bio", json.nullable(bio, json.string)),
     #("followees", json.array(followees, json.int)),
     #("created_at", json.int(created_at)),
     #("posts", json.array(posts, user_post_to_json)),
     #("pagination", pagination_to_json(pagination)),
   ])
+}
+
+pub fn bio_decoder() -> decode.Decoder(option.Option(String)) {
+  use bio <- decode.field("bio", decode.optional(decode.string))
+  decode.success(bio)
 }
 
 pub fn user_posts_to_json(posts: List(UserPost)) {
@@ -432,6 +442,7 @@ pub fn user_posts_to_json(posts: List(UserPost)) {
 pub fn user_profile_decoder() -> decode.Decoder(UserProfile) {
   use username <- decode.field("username", decode.string)
   use id <- decode.field("id", decode.int)
+  use bio <- decode.field("bio", decode.optional(decode.string))
   use followees <- decode.field("followees", decode.list(decode.int))
   use created_at <- decode.field("created_at", decode.int)
   use posts <- decode.field("posts", decode.list(user_post_decoder()))
@@ -439,6 +450,7 @@ pub fn user_profile_decoder() -> decode.Decoder(UserProfile) {
   decode.success(UserProfile(
     username:,
     id:,
+    bio:,
     followees:,
     created_at:,
     posts:,

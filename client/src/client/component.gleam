@@ -359,6 +359,18 @@ pub fn profile_list_view(profile: shared.UserProfile) {
           shared.format_day(timestamp.from_unix_seconds(profile.created_at)),
         ),
       ]),
+      case profile.bio {
+        Some(bio) ->
+          html.p(
+            [
+              attribute.class(
+                "mt-3 text-sm text-dripple-text whitespace-pre-wrap break-words",
+              ),
+            ],
+            [html.text(bio)],
+          )
+        None -> element.none()
+      },
     ],
   )
 }

@@ -342,6 +342,7 @@ where t.hash = $1 and t.expiry > $2;
 pub type GetUserProfileRow {
   GetUserProfileRow(
     id: Int,
+    bio: Option(String),
     created_at: Int,
     followees: List(Int),
     posts: String,
@@ -363,12 +364,14 @@ pub fn get_user_profile(
 ) -> Result(pog.Returned(GetUserProfileRow), pog.QueryError) {
   let decoder = {
     use id <- decode.field(0, decode.int)
-    use created_at <- decode.field(1, decode.int)
-    use followees <- decode.field(2, decode.list(decode.int))
-    use posts <- decode.field(3, decode.string)
-    use total_posts <- decode.field(4, decode.int)
+    use bio <- decode.field(1, decode.optional(decode.string))
+    use created_at <- decode.field(2, decode.int)
+    use followees <- decode.field(3, decode.list(decode.int))
+    use posts <- decode.field(4, decode.string)
+    use total_posts <- decode.field(5, decode.int)
     decode.success(GetUserProfileRow(
       id:,
+      bio:,
       created_at:,
       followees:,
       posts:,
@@ -378,6 +381,7 @@ pub fn get_user_profile(
 
   "SELECT
     u.id,
+    u.bio,
     u.created_at,
     COALESCE(f.follower_ids, '{}') AS followees,
     COALESCE(p.posts, '[]') AS posts,
@@ -491,6 +495,44 @@ LIMIT $5;
   |> pog.parameter(pog.text(arg_3))
   |> pog.parameter(pog.text(arg_4))
   |> pog.parameter(pog.int(arg_5))
+  |> pog.returning(decoder)
+  |> pog.execute(db)
+}
+
+/// A row you get from running the `update_user_bio` query
+/// defined in `./src/server/user/sql/update_user_bio.sql`.
+///
+/// > 🐿️ This type definition was generated automatically using v4.7.0 of
+/// > the [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub type UpdateUserBioRow {
+  UpdateUserBioRow(bio: Option(String))
+}
+
+/// Runs the `update_user_bio` query
+/// defined in `./src/server/user/sql/update_user_bio.sql`.
+///
+/// > 🐿️ This function was generated automatically using v4.7.0 of
+/// > the [squirrel package](https://github.com/giacomocavalieri/squirrel).
+///
+pub fn update_user_bio(
+  db: pog.Connection,
+  arg_1: String,
+  arg_2: Int,
+) -> Result(pog.Returned(UpdateUserBioRow), pog.QueryError) {
+  let decoder = {
+    use bio <- decode.field(0, decode.optional(decode.string))
+    decode.success(UpdateUserBioRow(bio:))
+  }
+
+  "UPDATE users
+SET bio = NULLIF($1, '')
+WHERE id = $2
+RETURNING bio;
+"
+  |> pog.query
+  |> pog.parameter(pog.text(arg_1))
+  |> pog.parameter(pog.int(arg_2))
   |> pog.returning(decoder)
   |> pog.execute(db)
 }

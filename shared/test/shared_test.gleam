@@ -174,3 +174,38 @@ pub fn dm_protocol_json_roundtrip_test() {
   assert json.parse(encoded_server, shared.ws_server_event_decoder())
     == Ok(server_evt)
 }
+
+pub fn user_profile_json_roundtrip_test() {
+  let profile_with_bio =
+    shared.UserProfile(
+      username: "alice",
+      id: 1,
+      bio: Some("Hello from Gleam!"),
+      followees: [2, 3],
+      created_at: 1_700_000_000,
+      posts: [],
+      pagination: shared.Pagination(page: 1, limit: 20, total: 0, total_pages: 0),
+    )
+
+  let encoded =
+    shared.user_profile_to_json(profile_with_bio) |> json.to_string
+  assert json.parse(encoded, shared.user_profile_decoder())
+    == Ok(profile_with_bio)
+
+  let profile_without_bio = shared.UserProfile(..profile_with_bio, bio: None)
+  let encoded_none =
+    shared.user_profile_to_json(profile_without_bio) |> json.to_string
+  assert json.parse(encoded_none, shared.user_profile_decoder())
+    == Ok(profile_without_bio)
+}
+
+pub fn bio_decoder_test() {
+  let encoded_some =
+    json.object([#("bio", json.string("Maker & reader"))]) |> json.to_string
+  assert json.parse(encoded_some, shared.bio_decoder())
+    == Ok(Some("Maker & reader"))
+
+  let encoded_none =
+    json.object([#("bio", json.null())]) |> json.to_string
+  assert json.parse(encoded_none, shared.bio_decoder()) == Ok(None)
+}

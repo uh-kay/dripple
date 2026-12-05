@@ -143,6 +143,18 @@ fn profile_list_view(
           },
         ],
       ),
+      case profile.bio {
+        Some(bio) ->
+          html.p(
+            [
+              attribute.class(
+                "mt-3 text-sm text-dripple-text whitespace-pre-wrap break-words",
+              ),
+            ],
+            [html.text(bio)],
+          )
+        option.None -> element.none()
+      },
     ],
   )
 }
